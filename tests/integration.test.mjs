@@ -1715,6 +1715,234 @@ if ( process.env.KAA_PREVIEW ) {
   await Store.delete(subject.id);
 }
 
+/* ---------------- 1.6.0: the hub's tool guides, family history and remembered selection ---------------- */
+{
+  const flush = () => new Promise(r => setTimeout(r, 10));
+  const HUB = "kostis-flying-paths";
+  const {TOOLS} = await imp("const.js");
+  const {KaaLayer} = await imp("layer.js");
+  const {TemplateGallery} = await imp("gallery.js");
+  const {BUILTIN_TEMPLATES} = await imp("templates.js");
+  const {needsTargets} = await imp("model.js");
+  // The hub's API as it documents it: tool guides, one undo history for the family, the remembered selection
+  const guide = {
+    current: null, refreshes: 0,
+    show(t) { this.current = t ?? null; },
+    hide(t) { if ( !t || (this.current === t) ) this.current = null; },
+    refresh() { this.refreshes++; },
+    toolclip(t) {
+      const h = typeof t.help === "function" ? t.help() : t.help;
+      if ( !h?.lines?.length ) return undefined;
+      return {heading: t.title, items: [{paragraph: h.intro}, ...h.lines.map(l => ({heading: l.how, content: l.what}))]};
+    }
+  };
+  const steps = [];
+  const history = {
+    push(label, undo, o = {}) { steps.push({label, undo, time: Date.now(), ...o}); },
+    peek: () => steps.at(-1) ?? null,
+    async undo() { const s = steps.pop(); if ( s ) await s.undo(); return s ?? null; }
+  };
+  let remembered = [];
+  const hubApi = {guide, history, selection: {tokens: () => remembered}};
+  const getMod = game.modules.get;
+  const hubOn = on => { game.modules.get = id => (on && (id === HUB) ? {active: true, api: hubApi} : getMod(id)); };
+  const layer = canvas.kaaPaths;
+  let activated = null;
+  ui.controls.activate = o => { activated = o; };
+  const ev = (x, y, extra = {}) => ({interactionData: {origin: {x, y}, destination: {x, y}}, ...extra});
+
+  // (12) Hover cards and guides, only with the hub
+  hubOn(false);
+  const plain = KaaLayer.prepareSceneControls().tools;
+  ok(plain.kaaRect.title.includes("Shift") && !plain.kaaRect.toolclip, "without the hub the tools keep their long titles (and no hover card)");
+  game.activeTool = "kaaEdit";
+  layer.activate();
+  ok(!guide.current, "without the hub there is no guide");
+  layer.deactivate();
+  hubOn(true);
+  const withHub = KaaLayer.prepareSceneControls().tools;
+  ok(Object.keys(TOOLS).every(n => withHub[n].toolclip?.items?.length >= 2) && (withHub.kaaRect.title === "Square / rectangle"),
+    "with the hub every tool has a hover card that explains it (and a short name)");
+  layer.activate();
+  ok(guide.current?.name === "kaaEdit" && guide.current.control === "kaaPaths", "the hub's guide shows the animator tool in use (in the animator's own controls)");
+  // Every key a tool explains has a button or a checkbox: the mouse alone will do
+  const mouse = {
+    "How.Shift": h => h.options.some(o => /Sticky\.(steady|circle|square|half)$/.test(o.label)),
+    "How.Alt": h => h.options.some(o => /Sticky\.(whole|apart|centre)$/.test(o.label)),
+    "How.Ctrl": h => h.options.some(o => /Guide\.Snap$/.test(o.label)),
+    "How.Enter": h => h.actions.some(a => /Guide\.Finish$/.test(a.label)),
+    "How.Esc": h => h.actions.some(a => /Guide\.(Discard|Deselect)$/.test(a.label)),
+    "How.Delete": h => h.actions.some(a => /Guide\.Delete(Step|Point)$/.test(a.label))
+  };
+  const sel = Store.all().find(a => a.steps.length);
+  const missing = [];
+  for ( const name of Object.keys(TOOLS) ) {
+    game.activeTool = name;
+    layer._onToolChanged(name);
+    if ( guide.current?.name !== name ) { missing.push(`${name}: no guide`); continue; }
+    Editor.select(sel.id, name === "kaaEdit" ? sel.steps[0].id : null);
+    const h = guide.current.help();
+    const how = h.lines.map(l => l.how);
+    if ( !how.some(k => /How\.(Click|Drag)/.test(k)) || !h.intro ) missing.push(`${name}: no click or drag`);
+    for ( const [key, test] of Object.entries(mouse) ) if ( how.some(k => k.endsWith(key)) && !test(h) ) missing.push(`${name}: ${key}`);
+    if ( !h.actions.some(a => /Guide\.Undo$/.test(a.label)) ) missing.push(`${name}: undo`);
+  }
+  ok(!missing.length, `every click, drag and key of every tool is explained, with buttons for what keys do${missing.length ? ": " + missing.join(", ") : ""}`);
+  const edit = (game.activeTool = "kaaEdit", layer._onToolChanged("kaaEdit"), guide.current.help());
+  ok(["DoubleClickPoint", "DoubleClickLine", "RightClickPoint", "RightClickHandle", "RightClickBend", "DragBend", "DragStart"].every(k => edit.lines.some(l => l.how.endsWith(k))),
+    "the edit tool explains double-clicks, right-clicks and its handles");
+  // The pen's guide follows the path being drawn, and its buttons do what the keys do
+  Editor.select(null);
+  game.activeTool = "kaaPen";
+  layer._onToolChanged("kaaPen");
+  layer.refresh();
+  await flush();
+  const r0 = guide.refreshes;
+  layer.refresh();
+  layer.refresh();
+  ok(guide.refreshes === r0, "the guide isn't redrawn when nothing it shows has changed");
+  layer._onClickLeft(ev(5000, 5000));
+  layer._onClickLeft(ev(5300, 5000));
+  layer._onClickLeft(ev(5300, 5300));
+  let pen = guide.current.help();
+  ok(guide.refreshes > r0 && /Drawing/.test(pen.status) && !pen.actions.find(a => /Finish$/.test(a.label)).disabled, "the pen's guide follows the path being drawn");
+  await pen.actions.find(a => /Guide\.Back$/.test(a.label)).run();
+  pen = guide.current.help();
+  ok(/"count":2/.test(pen.status), "Take back removes the last point (as a right-click does)");
+  const before = Store.all().length;
+  await pen.actions.find(a => /Guide\.Finish$/.test(a.label)).run();
+  await flush();
+  ok(Store.all().length === before + 1 && Store.get(Editor.animId)?.steps[0].shape.nodes.length === 2, "Finish ends the path (as Enter does)");
+  // Held keys from the guide: a square without Shift
+  game.activeTool = "kaaRect";
+  layer._onToolChanged("kaaRect");
+  guide.current.help().options.find(o => /Sticky\.square$/.test(o.label)).onChange(true);
+  layer._onDragLeftStart(ev(0, 6000));
+  layer._onDragLeftMove({interactionData: {origin: {x: 0, y: 6000}, destination: {x: 300, y: 6100}}});
+  await layer._onDragLeftDrop(ev(300, 6100));
+  await flush();
+  const sq = Store.get(Editor.animId).steps.at(-1).shape;
+  ok(sq.type === "rect" && sq.w === sq.h, "a guide checkbox stands in for Shift (a square without holding a key)");
+  layer._onToolChanged("kaaRect");
+  ok(!guide.current.help().options.find(o => /Sticky\.square$/.test(o.label)).checked, "(and lets go when the tool changes)");
+  guide.current.done();
+  ok(activated?.control === "tokens" && activated?.tool === "select", "the guide's Done button puts the animator tools away");
+  layer.deactivate();
+  ok(!guide.current, "leaving the animator's controls hides its guide");
+
+  // (13) Edits are steps of the family's history, without undoing anything twice
+  steps.length = 0;
+  const fam = await Store.create({name: "Family", steps: [defaultStep({type: "point", x: 0, y: 0})]});
+  await Store.mutate(fam.id, a => { a.motion.speed = 5; });
+  await Store.mutate(fam.id, a => { a.motion.speed = 6; });
+  ok(steps.length === 2 && /KAA\.History\.Edit/.test(steps[1].label), "edits made in the animator are steps of the family's history");
+  await Store.undo(fam.id);
+  await history.undo();
+  ok(Store.get(fam.id).motion.speed === 5, "a family step never undoes an edit the panel's Undo already took back");
+  await history.undo();
+  ok(Store.get(fam.id).motion.speed === 4 && !Store.canUndo(fam.id), "the step before it still undoes its own edit (and the panel's Undo has nothing more)");
+  await Store.mutate(fam.id, a => { a.motion.speed = 7; });
+  let otherUndone = false;
+  history.push("Paint a hint", () => { otherUndone = true; });
+  Editor.select(fam.id);
+  layer.activate();
+  ok(layer._onUndoKey({}) === true && (await flush(), otherUndone) && (Store.get(fam.id).motion.speed === 7),
+    "Ctrl+Z on the animator's controls undoes the family's latest step when that is newer");
+  layer._onUndoKey({});
+  await flush();
+  ok(Store.get(fam.id).motion.speed === 4, "and then the animation's own edit");
+  layer.deactivate();
+  const n0 = steps.length;
+  await KAA.updateAnimation(fam.id, {name: "Renamed"});
+  await KAA.setSmooth(fam.id, 0);
+  ok(steps.length === n0, "changes other modules make through the API are not family steps (they record their own)");
+
+  // (14) Deletes keep no undo of their own; a delete in the panel is a family step that brings it back
+  await Store.mutate(fam.id, a => { a.motion.speed = 8; });
+  const size0 = Store.undoSize;
+  for ( let i = 0; i < 60; i++ ) {
+    const walk = await KAA.createAnimation({name: `Walk ${i}`, steps: [{shape: {type: "point", x: i, y: 0}}]});
+    await KAA.deleteAnimation(walk.id);
+  }
+  ok(Store.undoSize === size0 && Store.canUndo(fam.id) && steps.length === n0 + 1,
+    "temporary animations (patrol walks) record nothing, and evict nobody's undo history");
+  const victim = await Store.create({name: "Victim", steps: [defaultStep({type: "point", x: 9, y: 9})]});
+  Editor.select(victim.id);
+  foundry.applications.api.DialogV2.confirm = async () => true;
+  await AnimatorPanel.DEFAULT_OPTIONS.actions.deleteAnim.call(panel, {}, {dataset: {}});
+  ok(!Store.get(victim.id) && /KAA\.History\.Delete/.test(steps.at(-1)?.label ?? ""), "deleting an animation in the panel is a family step");
+  await history.undo();
+  ok(Store.get(victim.id)?.name === "Victim", "which brings it back");
+  await Store.delete(victim.id);
+
+  // Other modules' flags in the same update (one write for a walk and its record)
+  let sceneWrites = 0;
+  const countWrites = () => sceneWrites++;
+  Hooks.on("updateScene", countWrites);
+  const tagged = await KAA.createAnimation({name: "Tagged", steps: [{shape: {type: "point", x: 1, y: 1}}]}, {sceneFlags: {"other-module": {temp: {x: 1}}}});
+  ok(scene.flags["other-module"]?.temp?.x === 1 && sceneWrites === 1, "another module's scene flags are written in the same update as an animation");
+  await KAA.deleteAnimation(tagged.id, {sceneFlags: {"other-module": {temp: {x: globalThis._del}}}});
+  ok(!("x" in (scene.flags["other-module"]?.temp ?? {})) && sceneWrites === 2, "and with its deletion");
+  Hooks.off("updateScene", countWrites);
+  ok(Store.get(fam.id).motion.speed === 8 && !Store.get(tagged.id), "animations read fresh after every write (no cache to drop: changed flags are new objects)");
+
+  // (15) The remembered selection (Foundry releases the live one when these controls open)
+  canvas.tokens.controlled = [];
+  remembered = [t2.object];
+  Editor.select(fam.id);
+  await AnimatorPanel.DEFAULT_OPTIONS.actions.playSelected.call(panel, {}, {dataset: {}});
+  ok(t2.getFlag(MOD, "playback")?.anim === fam.id, "Play on selected uses the tokens selected before the controls opened");
+  ok(t2.updates.at(-1).options.kfpNoHistory === true && t2.updates.at(-1).options[MOD]?.play, "(the animator's own token operations carry the hub's 'not for Ctrl+Z' option)");
+  await Playback.stop(["T2"]);
+  await AnimatorPanel.DEFAULT_OPTIONS.actions.assignSelected.call(panel, {}, {dataset: {}});
+  ok(Store.get(fam.id).tokens.includes("T2"), "so does Assign selected");
+  const simple = BUILTIN_TEMPLATES.find(t => !needsTargets(t) && (t.symmetry?.count ?? 1) <= 1);
+  const gallery = new TemplateGallery();
+  await TemplateGallery.DEFAULT_OPTIONS.actions.applyTemplate.call(gallery, {}, {closest: () => ({dataset: {templateId: simple.id}})});
+  ok(!!t2.getFlag(MOD, "playback"), `and Templates → Apply (${simple.name})`);
+  await Playback.stopAll();
+  remembered = [];
+
+  // (16) The gallery redraws once per change of selection, not once per token; players don't see "Draw a path"
+  const listeners = {};
+  gallery.element = {addEventListener: (t, fn) => { listeners[t] = fn; }, querySelectorAll: () => []};
+  await gallery._onFirstRender({}, {});
+  gallery.rendered = true;
+  let galleryRenders = 0;
+  gallery.render = () => { galleryRenders++; };
+  for ( let i = 0; i < 6; i++ ) Hooks.callAll("controlToken", t1.object, true);
+  await new Promise(r => setTimeout(r, 120));
+  ok(galleryRenders === 1, `selecting six tokens redraws the gallery once (${galleryRenders})`);
+  gallery._onClose({});
+  let sub = null;
+  Hooks.callAll("kostisFlyingPaths.register", {registerSubmodule: d => { sub = d; }, registerTool: () => {}});
+  const draw = sub?.actions?.find(a => a.icon === "fa-solid fa-pen-nib");
+  me.isGM = false;
+  const forPlayers = draw?.visible?.();
+  me.isGM = true;
+  ok(draw && (forPlayers === false) && draw.visible(), "the launcher's Draw a path is for the GM only");
+
+  // (18) Dead code is gone
+  const src = f => readFileSync(ROOT + "scripts/" + f, "utf8");
+  ok(!/\blerp\b|wrapDeg/.test(src("geometry.js")) && !/sourceCenter/.test(src("playback.js")), "unused helpers are gone (lerp, wrapDeg, sourceCenter)");
+  const manifest = JSON.parse(readFileSync(ROOT + "module.json", "utf8"));
+  ok(manifest.version === "1.6.0" && manifest.relationships.recommends.find(r => r.id === HUB)?.compatibility?.minimum === "1.4.0", "1.6.0 recommends the hub 1.4.0 (tool guides)");
+
+  // (17) With the hub, its guard keeps the animator's token operations out of Ctrl+Z: no second guard is installed
+  {
+    class FreshTokenLayer { storeHistory() {} }
+    const original = FreshTokenLayer.prototype.storeHistory;
+    const saved = CONFIG.Canvas.layers.tokens.layerClass;
+    CONFIG.Canvas.layers.tokens.layerClass = FreshTokenLayer;
+    const n = hookMap.get("setup")?.length ?? 0;
+    await import(pathToFileURL(ROOT + "scripts/main.js").href + "?with-hub");
+    for ( const fn of hookMap.get("setup").slice(n) ) fn();
+    ok(FreshTokenLayer.prototype.storeHistory === original, "with the hub the animator relies on the hub's history guard (it guards only without it)");
+    CONFIG.Canvas.layers.tokens.layerClass = saved;
+  }
+  hubOn(false);
+}
+
 /* ---------------- Visual previews v1.1 (written only when KAA_PREVIEW is set) ---------------- */
 if ( process.env.KAA_PREVIEW ) {
   const {writeFileSync} = await import("node:fs");

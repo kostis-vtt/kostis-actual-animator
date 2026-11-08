@@ -4,7 +4,6 @@
 export const TAU = Math.PI * 2;
 
 export const dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
-export const lerp = (a, b, t) => a + ((b - a) * t);
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export const toRad = deg => deg * Math.PI / 180;
 export const toDeg = rad => rad * 180 / Math.PI;
@@ -17,12 +16,6 @@ export function rotateAround(p, c, angle) {
   const dx = p.x - c.x;
   const dy = p.y - c.y;
   return {x: c.x + (dx * cos) - (dy * sin), y: c.y + (dx * sin) + (dy * cos)};
-}
-
-/** Wrap an angle in degrees to (-180, 180]. */
-export function wrapDeg(a) {
-  a = ((a + 180) % 360 + 360) % 360 - 180;
-  return a === -180 ? 180 : a;
 }
 
 /* -------------------------------------------- */

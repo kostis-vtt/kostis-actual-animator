@@ -45,15 +45,29 @@ to its title bar and comes back as soon as you have picked (Escape cancels).
 
 The toolbar also has **Grid snap** (hold Ctrl to invert while drawing) and **Show all paths** toggles. Points never snap unless you ask: motion is completely grid-free.
 
+**With the Kostis's Flying Paths hub**, every tool has a guide at the bottom of the screen while you use it (and the same text as its hover card in the scene controls): what each click, drag, right-click, double-click and key does, with buttons and checkboxes for everything a key does, so the mouse alone will do. The pen has *Finish*, *Close the loop*, *Take back* and *Discard*; *Select & edit* has *Delete point* / *Delete step* and *Deselect*; every tool has *Undo* and *Panel*; checkboxes stand in for held keys (*Steady* or *Square* for Shift, *From the centre* or *Move everything* for Alt) and turn grid snap on or off. *Done* puts the tools away. Without the hub the tools work as before, with their explanations in their names.
+
 ### Editing curves
 
 - **Node curvature**: select a node and use the *Curvature* slider (0% = sharp corner, 100% = fully smooth), or choose *Sharp*, *Smooth* or *Free handles*. Double-click a node to toggle sharp/smooth.
 - **Bézier handles**: drag the round knobs next to a selected node. Handles stay mirrored; hold **Alt** to break them.
 - **Segment bend**: drag the ◆ in the middle of any segment to bow it into an arc (or use the *Bend* slider).
-- Double-click the line to insert a node. Right-click a node to delete it. **Delete** removes the selected node or step. **Ctrl+Z** undoes.
+- Double-click the line to insert a node. Right-click a node to delete it. **Delete** removes the selected node or step. **Ctrl+Z** undoes (see *Undo* below).
 - Drag one end of an open path onto the other end to join them into a loop (or tick *Closed loop*).
 - Closed shapes have a green start marker: drag it to choose where on the loop tokens begin.
 - *Make editable curve* converts any shape (circle, square, star, spiral…) into free nodes.
+
+### Undo
+
+Each animation keeps its own edit history: the panel's **Undo** button takes back the selected animation's last
+change. With the Kostis's Flying Paths hub, your edits are also steps of the family's one history (with painted
+hints, particles, patrols…): **Ctrl+Z** on the animator's controls undoes whatever came last, and the hub's
+*History* window lists every step. The two never undo the same edit twice. Deleting an animation in the panel can be
+undone the same way (with the hub). Animations other modules make and delete (patrol walks, casts) leave nothing in
+either history.
+
+With the hub, *Play on selected*, *Assign selected* and the template gallery use the tokens you had selected before
+opening the animator's controls (Foundry lets go of the selection when you switch controls).
 
 ## Steps
 
@@ -192,7 +206,9 @@ The same object is available as `game.modules.get("kostis-actual-animator").api`
 
 ## Kostis's Flying Paths
 
-The animator is part of the **Kostis's Flying Paths** family. With the *Kostis's Flying Paths* hub enabled it appears in the family launcher, and the other members build on it: *Kostis's Particle Effects* flies its orbs and missiles along animator templates and paints its effect walls along animator paths, and *Kostis's Auto-Patrol System* turns its generated patrol routes into animator animations. The animator works fine on its own as well. Hooks `kostis-actual-animator.started` and `kostis-actual-animator.stopped` fire on play and stop.
+The animator is part of the **Kostis's Flying Paths** family. With the *Kostis's Flying Paths* hub enabled (1.4.0 or later) it appears in the family launcher, its tools get guides and hover cards, and its edits join the family's undo history; the other members build on it: *Kostis's Particle Effects* flies its orbs and missiles along animator templates and paints its effect walls along animator paths, and *Kostis's Auto-Patrol System* turns its generated patrol routes into animator animations. The animator works fine on its own as well. Hooks `kostis-actual-animator.started` and `kostis-actual-animator.stopped` fire on play and stop.
+
+For other modules: `KAA.createAnimation`, `KAA.updateAnimation` and `KAA.deleteAnimation` take a `sceneFlags` option (your module's scene flags, written in the same scene update). Changes made through the API are not steps of the family's history (record your own), and deleting through the API keeps no undo.
 
 ## How the precision works
 

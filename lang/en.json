@@ -54,6 +54,162 @@
       "PauseAll": "Pause / resume all animations on the scene",
       "StopAll": "Stop all animations on the scene",
       "OpenTemplates": "Open the template gallery"
+    },
+    "History": {
+      "Edit": "Edit {name}",
+      "Delete": "Delete {name}"
+    },
+    "Guide": {
+      "How": {
+        "Click": "Click",
+        "ClickPath": "Click a path",
+        "ClickPoint": "Click a point",
+        "ClickFirst": "Click the first point",
+        "ClickLast": "Click the last point",
+        "Drag": "Drag",
+        "DragPath": "Drag a path",
+        "DragPoint": "Drag a point or handle",
+        "DragBend": "Drag a ◆ on the line",
+        "DragStart": "Drag the green marker",
+        "DoubleClick": "Double-click",
+        "DoubleClickPoint": "Double-click a point",
+        "DoubleClickLine": "Double-click the line",
+        "RightClick": "Right-click",
+        "RightClickPoint": "Right-click a point",
+        "RightClickHandle": "Right-click a handle",
+        "RightClickBend": "Right-click a ◆",
+        "LetGo": "Let go near the start",
+        "Shift": "Shift",
+        "Alt": "Alt",
+        "Ctrl": "Ctrl",
+        "Enter": "Enter",
+        "Esc": "Esc",
+        "Delete": "Delete"
+      },
+      "Edit": {
+        "Intro": "Click a path to select it, then drag its points and handles to reshape it. The panel shows the settings of what you select.",
+        "ClickPath": "selects that step",
+        "ClickPoint": "selects it",
+        "DragPath": "moves that step",
+        "DragPoint": "reshapes the curve",
+        "DragBend": "bends that part of the line",
+        "DragStart": "sets where the step starts",
+        "DoubleClickPoint": "turns a sharp corner into a curve, or back",
+        "DoubleClickLine": "adds a point there",
+        "RightClickPoint": "deletes it",
+        "RightClickHandle": "makes the curve automatic again",
+        "RightClickBend": "straightens that part of the line",
+        "Shift": "while dragging: keeps circles round and squares square, turns in 15° steps",
+        "Alt": "while dragging: moves the whole animation, or one handle on its own",
+        "Ctrl": "snaps to the grid the other way",
+        "Delete": "deletes the selected point or step",
+        "Esc": "lets go of the selection"
+      },
+      "Pen": {
+        "Intro": "Click to place points. Drag as you place one to pull a curve.",
+        "Click": "adds a point",
+        "Drag": "pulls the curve of the last point",
+        "ClickFirst": "closes the loop",
+        "ClickLast": "finishes the path",
+        "DoubleClick": "finishes the path",
+        "RightClick": "takes back the last point",
+        "Shift": "keeps lines at 15° steps",
+        "Ctrl": "snaps to the grid the other way",
+        "Enter": "finishes the path",
+        "Esc": "throws the path away"
+      },
+      "Freehand": {
+        "Intro": "Drag to draw a smooth path.",
+        "Drag": "draws a path",
+        "LetGo": "closes it into a loop"
+      },
+      "Ellipse": {
+        "Intro": "Drag from the centre outwards.",
+        "Drag": "draws an ellipse",
+        "Shift": "makes it a circle",
+        "Ctrl": "snaps to the grid the other way"
+      },
+      "Rect": {
+        "Intro": "Drag from one corner to the other.",
+        "Drag": "draws a rectangle",
+        "Shift": "makes it a square",
+        "Alt": "draws it from the centre",
+        "Ctrl": "snaps to the grid the other way"
+      },
+      "Polygon": {
+        "Intro": "Drag from the centre: the distance sets the size, the direction turns it. Sides and points are set in the panel.",
+        "Drag": "draws a polygon or a star",
+        "Shift": "turns it in 15° steps",
+        "Ctrl": "snaps to the grid the other way"
+      },
+      "Spiral": {
+        "Intro": "Drag from the centre: the distance sets the size, the direction turns it. Turns are set in the panel.",
+        "Drag": "draws a spiral",
+        "Ctrl": "snaps to the grid the other way"
+      },
+      "Wave": {
+        "Intro": "Drag from where the wave starts to where it ends. Its height and length are set in the panel.",
+        "Drag": "draws a wave",
+        "Ctrl": "snaps to the grid the other way"
+      },
+      "Figure8": {
+        "Intro": "Drag from the centre outwards.",
+        "Drag": "draws a figure eight",
+        "Shift": "makes it half as tall as it is wide",
+        "Ctrl": "snaps to the grid the other way"
+      },
+      "Point": {
+        "Intro": "Click to place a stop where tokens wait. How long they wait is set in the panel.",
+        "Click": "places a stop",
+        "Ctrl": "snaps to the grid the other way"
+      },
+      "Picking": "The panel asked you to pick something on the map.",
+      "PickClick": "picks it",
+      "PickEsc": "stops picking",
+      "StopPicking": "Done picking",
+      "NewAnim": "Drawing starts a new animation",
+      "Adding": "Adding to {name}",
+      "Drawing": "Drawing: {count} points",
+      "Selected": "{name}, step {step}",
+      "NothingSelected": "Nothing selected",
+      "Finish": "Finish",
+      "FinishHint": "Finish the path (Enter)",
+      "Close": "Close the loop",
+      "CloseHint": "Join the last point to the first and finish",
+      "Back": "Take back",
+      "BackHint": "Take back the last point (right-click)",
+      "Discard": "Discard",
+      "DiscardHint": "Throw the path away (Esc)",
+      "DeletePoint": "Delete point",
+      "DeletePointHint": "Delete the selected point (Delete)",
+      "DeleteStep": "Delete step",
+      "DeleteStepHint": "Delete the selected step (Delete)",
+      "Deselect": "Deselect",
+      "DeselectHint": "Let go of the selection (Esc)",
+      "Undo": "Undo",
+      "UndoHint": "Undo the last change (Ctrl+Z)",
+      "Panel": "Panel",
+      "PanelHint": "Open the animator panel",
+      "Snap": "Snap to the grid",
+      "SnapHint": "Holding Ctrl while you draw does the opposite",
+      "ShowAll": "Show every path",
+      "ShowAllHint": "Show the paths of every animation on this scene",
+      "Sticky": {
+        "steady": "Steady (as Shift)",
+        "steadyHint": "Keep circles round and squares square, and turn in 15° steps, as holding Shift does",
+        "whole": "Move everything (as Alt)",
+        "wholeHint": "Dragging a path moves the whole animation, as holding Alt does",
+        "apart": "Handles apart (as Alt)",
+        "apartHint": "Dragging a handle moves it on its own, as holding Alt does",
+        "circle": "Circle (as Shift)",
+        "circleHint": "Draw circles, as holding Shift does",
+        "square": "Square (as Shift)",
+        "squareHint": "Draw squares, as holding Shift does",
+        "centre": "From the centre (as Alt)",
+        "centreHint": "Draw from the centre out, as holding Alt does",
+        "half": "Half as tall (as Shift)",
+        "halfHint": "Draw it half as tall as it is wide, as holding Shift does"
+      }
     }
   }
 }

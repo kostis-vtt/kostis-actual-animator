@@ -7,6 +7,7 @@ import {Playback, resolveTokens, tokenPivot} from "./playback.js";
 import {BUILTIN_TEMPLATES, TEMPLATE_CATEGORIES} from "./templates.js";
 import {animationSVG} from "./thumbs.js";
 import {rememberPosition, savePosition, savedPosition} from "./window-ui.js";
+import {selectedTokens} from "./family.js";
 
 const {ApplicationV2, HandlebarsApplicationMixin, DialogV2} = foundry.applications.api;
 
@@ -178,17 +179,26 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
         card.hidden = !!q && !card.dataset.search.includes(q);
       }
     });
-    this.#refresh = () => this.render();
+    // The hook fires once per token while a selection changes: redraw once it has settled
+    this.#refresh = () => {
+      clearTimeout(this.#refreshTimer);
+      this.#refreshTimer = setTimeout(() => {
+        if ( this.rendered ) this.render();
+      }, 60);
+    };
     Hooks.on("controlToken", this.#refresh);
   }
 
   #refresh = null;
+
+  #refreshTimer = null;
 
   /** @inheritDoc */
   _onClose(options) {
     super._onClose(options);
     savePosition(this);
     if ( this.#refresh ) Hooks.off("controlToken", this.#refresh);
+    clearTimeout(this.#refreshTimer);
     TemplateGallery.#instance = null;
   }
 
@@ -196,7 +206,7 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
   #targets() {
     if ( !canvas.scene ) return [];
     if ( this.#tokenIds?.length ) return this.#tokenIds.map(id => canvas.scene.tokens.get(id)).filter(Boolean);
-    return canvas.tokens.controlled.map(t => t.document);
+    return selectedTokens().map(t => t.document);
   }
 
   #find(id) {

@@ -3,6 +3,7 @@
 import {FLAG_ANIMS, MODULE_ID, PALETTE} from "./const.js";
 import {normalizeShape, transformShape, translateShape} from "./shapes.js";
 import {stepEndpoints} from "./timeline.js";
+import {hubHistory} from "./family.js";
 
 /* -------------------------------------------- */
 /*  Operators                                   */
@@ -369,10 +370,24 @@ const UNDO_ANIMATIONS = 50;
 /**
  * Scene-scoped animation storage. Animations live in scene flags so every client sees edits instantly,
  * and running animations update live when their paths are edited.
+ *
+ * Undo: every animation keeps its own history of edits (the panel's Undo button). With the hub active, the edits
+ * made in the animator are also steps of the family's history (Ctrl+Z, the History window). Both undo the same
+ * edits: a family step only puts its edit back while the animation is still at the version that edit made, so
+ * nothing is undone twice.
  */
 export class Store {
   /** @type {Map<string, object[]>} animation id -> stack of previous versions */
   static #undo = new Map();
+
+  /** When each previous version was recorded. */
+  static #undoTimes = new WeakMap();
+
+  /**
+   * Versions brought back by an undo ("sceneId.animId" → {rev, as}): revision `rev` holds the version first saved
+   * as `as`, so the family step of the edit before it can still undo that edit.
+   */
+  static #restored = new Map();
 
   /** Locally-pending versions (written but not yet echoed back by the server). */
   static #pending = new Map();
@@ -390,13 +405,14 @@ export class Store {
   }
 
   /**
-   * Normalised animations keyed by their raw flag object. Flag objects are replaced whenever the scene updates,
-   * so identity is a free and exact cache key. Normalised results are shared: never mutate them, clone first.
+   * Normalised animations keyed by their raw flag object. Foundry rebuilds a module's flag objects whenever one of
+   * its flags changes (another module's flags leave ours alone), so identity is a free and exact cache key.
+   * Normalised results are shared: never mutate them, clone first.
    * @type {WeakMap<object, object>}
    */
   static #normalized = new WeakMap();
 
-  /** Drop cached normalisations (called whenever animation flags change, in case data was mutated in place). */
+  /** Drop cached normalisations (only needed if raw flag data were mutated in place, which the module never does). */
   static invalidate() {
     this.#normalized = new WeakMap();
   }
@@ -441,13 +457,34 @@ export class Store {
   }
 
   /**
+   * The scene update that writes animations, with other modules' flags written in the same update.
+   * @param {object} anims                 {[id]: replacement or deletion}
+   * @param {object} [sceneFlags]          {[otherModuleId]: {...}} (the animator's own flags can't be given here)
+   */
+  static #update(anims, sceneFlags) {
+    const flags = {};
+    for ( const [k, v] of Object.entries(sceneFlags ?? {}) ) if ( k !== MODULE_ID ) flags[k] = v;
+    flags[MODULE_ID] = {[FLAG_ANIMS]: anims};
+    return {flags};
+  }
+
+  /** The version an animation is at (a version brought back by an undo counts as the one it brought back). */
+  static #version(scene, anim) {
+    const r = this.#restored.get(`${scene.id}.${anim.id}`);
+    return r && (r.rev === anim.rev) ? r.as : anim.rev;
+  }
+
+  /**
    * Persist an animation (full replace).
    * @param {object} anim
    * @param {object} [options]
    * @param {Scene} [options.scene]
-   * @param {boolean} [options.undo=true]   Record the previous version for undo
+   * @param {boolean} [options.undo=true]     Record the previous version for undo
+   * @param {boolean} [options.history]       Also a step of the family's history (with the hub; defaults to `undo`).
+   *                                          Edits other modules make through the API record their own steps.
+   * @param {object} [options.sceneFlags]     Other modules' flags to write in the same scene update
    */
-  static async save(anim, {scene, undo=true}={}) {
+  static async save(anim, {scene, undo=true, history=undo, sceneFlags}={}) {
     scene = this.scene(scene);
     if ( !scene ) return null;
     if ( !this.canEdit(scene) ) {
@@ -455,35 +492,61 @@ export class Store {
       return null;
     }
     const prior = this.get(anim.id, scene);
-    if ( undo && prior ) this.#pushUndo(prior);
+    const snapshot = undo && prior ? this.#pushUndo(prior) : null;
+    const before = prior ? this.#version(scene, prior) : null;
     const next = normalizeAnimation({...anim, rev: Math.max(anim.rev ?? 0, prior?.rev ?? 0) + 1});
     // Deleted tokens never linger in an animation (an undo of an older version could otherwise bring them back)
     next.tokens = next.tokens.filter(id => scene.tokens.has(id));
     const key = `${scene.id}.${next.id}`;
     this.#pending.set(key, next);
     try {
-      await scene.update({flags: {[MODULE_ID]: {[FLAG_ANIMS]: {[next.id]: REPLACE(next)}}}});
+      await scene.update(this.#update({[next.id]: REPLACE(next)}, sceneFlags));
     } finally {
       if ( this.#pending.get(key) === next ) this.#pending.delete(key);
     }
+    if ( snapshot && history ) this.#recordEdit(scene, snapshot, before, next);
     return next;
   }
 
-  /** Apply a mutation to a stored animation and save it. */
-  static async mutate(id, fn, {scene, undo=true}={}) {
+  /** An edit as a step of the family's history: it puts back the version before, unless the animation moved on. */
+  static #recordEdit(scene, snapshot, before, next) {
+    const family = hubHistory();
+    if ( !family ) return;
+    const id = next.id;
+    family.push(game.i18n.format("KAA.History.Edit", {name: next.name}), async () => {
+      const current = this.get(id, scene);
+      // Undone already (with the panel's Undo), deleted or edited since: nothing to put back (the next step is undone)
+      if ( !current || (this.#version(scene, current) !== next.rev) ) return false;
+      const stack = this.#undo.get(id);
+      const i = stack ? stack.lastIndexOf(snapshot) : -1;
+      if ( i >= 0 ) stack.splice(i, 1);
+      const saved = await this.save({...foundry.utils.deepClone(snapshot), rev: current.rev}, {scene, undo: false});
+      if ( saved ) this.#restored.set(`${scene.id}.${id}`, {rev: saved.rev, as: before});
+    }, {sceneId: scene.id, module: MODULE_ID});
+  }
+
+  /** Apply a mutation to a stored animation and save it (options as for save()). */
+  static async mutate(id, fn, {scene, undo=true, history=undo, sceneFlags}={}) {
     const anim = this.get(id, scene);
     if ( !anim ) return null;
     const copy = foundry.utils.deepClone(anim);
     const result = fn(copy);
-    return this.save(result ?? copy, {scene, undo});
+    return this.save(result ?? copy, {scene, undo, history, sceneFlags});
   }
 
-  static async create(data={}, {scene}={}) {
+  /**
+   * Create an animation.
+   * @param {object} [data]
+   * @param {object} [options]
+   * @param {Scene} [options.scene]
+   * @param {object} [options.sceneFlags]     Other modules' flags to write in the same scene update
+   */
+  static async create(data={}, {scene, sceneFlags}={}) {
     scene = this.scene(scene);
     const all = this.all(scene);
     const anim = defaultAnimation({sort: (all.at(-1)?.sort ?? 0) + 10, ...data});
     if ( !data.name ) anim.name = `Animation ${all.length + 1}`;
-    return this.save(anim, {scene, undo: false});
+    return this.save(anim, {scene, undo: false, sceneFlags});
   }
 
   static async duplicate(id, {scene}={}) {
@@ -507,26 +570,60 @@ export class Store {
     }
   }
 
-  static async delete(id, {scene}={}) {
+  /**
+   * Delete an animation; its edit history goes with it. A delete the user makes in the animator (`history`) is a
+   * step of the family's history that brings it back (with the hub); deletes made by code record nothing.
+   * @param {string} id
+   * @param {object} [options]
+   * @param {Scene} [options.scene]
+   * @param {boolean} [options.history=false]
+   * @param {object} [options.sceneFlags]     Other modules' flags to write in the same scene update
+   */
+  static async delete(id, {scene, history=false, sceneFlags}={}) {
     scene = this.scene(scene);
     if ( !scene || !this.canEdit(scene) ) return;
     const prior = this.get(id, scene);
-    if ( prior ) this.#pushUndo(prior);
-    await scene.update({flags: {[MODULE_ID]: {[FLAG_ANIMS]: {[id]: DEL()}}}});
+    const stack = this.#undo.get(id) ?? null;
+    this.#undo.delete(id);
+    this.#restored.delete(`${scene.id}.${id}`);
+    await scene.update(this.#update({[id]: DEL()}, sceneFlags));
+    const family = history && prior ? hubHistory() : null;
+    if ( !family ) return;
+    const saved = foundry.utils.deepClone(prior);
+    family.push(game.i18n.format("KAA.History.Delete", {name: prior.name}), async () => {
+      if ( this.get(id, scene) ) return false;
+      await this.save(saved, {scene, undo: false});
+      if ( stack?.length && !this.#undo.has(id) ) this.#undo.set(id, stack);
+    }, {sceneId: scene.id, module: MODULE_ID});
   }
 
+  /** Record a previous version of an animation (returns the copy kept). */
   static #pushUndo(anim) {
     const stack = this.#undo.get(anim.id) ?? [];
-    stack.push(foundry.utils.deepClone(anim));
+    const snapshot = foundry.utils.deepClone(anim);
+    stack.push(snapshot);
+    this.#undoTimes.set(snapshot, Date.now());
     if ( stack.length > UNDO_LIMIT ) stack.shift();
     // Most recent last (a Map keeps insertion order): drop the histories of animations not touched for longest
     this.#undo.delete(anim.id);
     this.#undo.set(anim.id, stack);
     while ( this.#undo.size > UNDO_ANIMATIONS ) this.#undo.delete(this.#undo.keys().next().value);
+    return snapshot;
   }
 
   static canUndo(id) {
     return !!this.#undo.get(id)?.length;
+  }
+
+  /** When the latest edit an animation can undo was made (0: there is none). */
+  static undoTime(id) {
+    const last = this.#undo.get(id)?.at(-1);
+    return last ? (this.#undoTimes.get(last) ?? 0) : 0;
+  }
+
+  /** How many animations keep an edit history (for tests and diagnostics). */
+  static get undoSize() {
+    return this.#undo.size;
   }
 
   /** Restore the previous version of an animation. */
@@ -534,9 +631,13 @@ export class Store {
     const stack = this.#undo.get(id);
     const prev = stack?.pop();
     if ( !prev ) return null;
+    scene = this.scene(scene);
     const current = this.get(id, scene);
-    prev.rev = (current?.rev ?? prev.rev) + 1;
-    return this.save(prev, {scene, undo: false});
+    const before = scene ? this.#version(scene, prev) : prev.rev;
+    const saved = await this.save({...prev, rev: current?.rev ?? prev.rev}, {scene, undo: false});
+    // The family step of the edit before this one can still undo that edit
+    if ( saved && scene ) this.#restored.set(`${scene.id}.${id}`, {rev: saved.rev, as: before});
+    return saved;
   }
 
   /* -------------------------------------------- */

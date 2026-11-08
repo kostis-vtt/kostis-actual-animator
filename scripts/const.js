@@ -15,6 +15,15 @@ export const FLAG_PLAYBACK = "playback";
 /** Render-option key used to tag our own database updates. */
 export const OPT_KEY = MODULE_ID;
 
+/** The family hub (Kostis's Flying Paths). The animator works without it: every use checks for it. */
+export const HUB_ID = "kostis-flying-paths";
+
+/** The hub's option that keeps a document operation out of Ctrl+Z (its guard covers every layer). */
+export const NO_HISTORY = "kfpNoHistory";
+
+/** Options for the animator's own token operations: tagged as ours, and kept out of the Ctrl+Z history. */
+export const own = what => ({[OPT_KEY]: what, [NO_HISTORY]: true});
+
 /** Geometric flattening tolerance in pixels. Paths are traced to within this distance. */
 export const FLATTEN_TOLERANCE = 0.05;
 
@@ -39,18 +48,21 @@ export const HOMING_TARGETS = {
   token: "A specific token"
 };
 
-/** Canvas tools of the animator layer. Order matters for the toolbar. */
+/**
+ * Canvas tools of the animator layer. Order matters for the toolbar. `title` explains the tool where nothing else
+ * does (no hub); `short` is its name when the hub's guide and hover card explain it.
+ */
 export const TOOLS = {
-  kaaEdit: {title: "Select & edit (drag nodes, handles, shapes)", icon: "fa-solid fa-arrow-pointer"},
-  kaaPen: {title: "Curve / line pen — click to add nodes, drag to pull curve handles, click the first node to close", icon: "fa-solid fa-pen-nib", shape: "path"},
-  kaaFreehand: {title: "Freehand — drag to draw a smooth path", icon: "fa-solid fa-signature", shape: "path"},
-  kaaEllipse: {title: "Circle / ellipse — drag from the centre (Shift: circle)", icon: "fa-regular fa-circle", shape: "ellipse"},
-  kaaRect: {title: "Square / rectangle — drag corner to corner (Shift: square, Alt: from centre)", icon: "fa-regular fa-square", shape: "rect"},
-  kaaPolygon: {title: "Polygon / star — drag from the centre", icon: "fa-solid fa-draw-polygon", shape: "polygon"},
-  kaaSpiral: {title: "Spiral — drag from the centre", icon: "fa-solid fa-hurricane", shape: "spiral"},
-  kaaWave: {title: "Wave / zig-zag — drag from start to end", icon: "fa-solid fa-wave-square", shape: "wave"},
-  kaaFigure8: {title: "Figure eight — drag from the centre", icon: "fa-solid fa-infinity", shape: "figure8"},
-  kaaPoint: {title: "Waypoint — click to place a stop", icon: "fa-solid fa-location-dot", shape: "point"}
+  kaaEdit: {title: "Select & edit (drag nodes, handles, shapes)", short: "Select & edit", icon: "fa-solid fa-arrow-pointer"},
+  kaaPen: {title: "Curve / line pen — click to add nodes, drag to pull curve handles, click the first node to close", short: "Curve / line pen", icon: "fa-solid fa-pen-nib", shape: "path"},
+  kaaFreehand: {title: "Freehand — drag to draw a smooth path", short: "Freehand", icon: "fa-solid fa-signature", shape: "path"},
+  kaaEllipse: {title: "Circle / ellipse — drag from the centre (Shift: circle)", short: "Circle / ellipse", icon: "fa-regular fa-circle", shape: "ellipse"},
+  kaaRect: {title: "Square / rectangle — drag corner to corner (Shift: square, Alt: from centre)", short: "Square / rectangle", icon: "fa-regular fa-square", shape: "rect"},
+  kaaPolygon: {title: "Polygon / star — drag from the centre", short: "Polygon / star", icon: "fa-solid fa-draw-polygon", shape: "polygon"},
+  kaaSpiral: {title: "Spiral — drag from the centre", short: "Spiral", icon: "fa-solid fa-hurricane", shape: "spiral"},
+  kaaWave: {title: "Wave / zig-zag — drag from start to end", short: "Wave / zig-zag", icon: "fa-solid fa-wave-square", shape: "wave"},
+  kaaFigure8: {title: "Figure eight — drag from the centre", short: "Figure eight", icon: "fa-solid fa-infinity", shape: "figure8"},
+  kaaPoint: {title: "Waypoint — click to place a stop", short: "Waypoint", icon: "fa-solid fa-location-dot", shape: "point"}
 };
 
 export const SPEED_UNITS = {

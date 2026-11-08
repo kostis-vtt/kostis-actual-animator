@@ -10,6 +10,8 @@ import {Playback, composePose, tokenPivot} from "./playback.js";
 import {facingRotation} from "./facing.js";
 import {liftHeight} from "./lift.js";
 import {copyTransform, transformDirection, transformPoint} from "./symmetry.js";
+import {hubGuide, hubHistory, selectedTokens} from "./family.js";
+import {toolHelp, toolTitle} from "./guides.js";
 
 const newGraphics = () => new (PIXI.smooth?.SmoothGraphics ?? PIXI.Graphics)();
 const ROUND = {join: PIXI.LINE_JOIN.ROUND, cap: PIXI.LINE_CAP.ROUND};
@@ -38,8 +40,12 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
   static prepareSceneControls() {
     const tools = {};
     let order = 0;
+    // With the hub, each tool's hover card (and its guide while in use) explains every click, drag and key
+    const guide = hubGuide();
     for ( const [name, t] of Object.entries(TOOLS) ) {
-      tools[name] = {name, order: order++, title: t.title, icon: t.icon};
+      tools[name] = {name, order: order++, title: guide ? toolTitle(name) : t.title, icon: t.icon};
+      const toolclip = guide?.toolclip({name, title: toolTitle(name), help: () => toolHelp(name)});
+      if ( toolclip ) tools[name].toolclip = toolclip;
     }
     tools.kaaSnap = {
       name: "kaaSnap", order: order++, title: "Snap new points to the grid (hold Ctrl to invert while drawing)",
@@ -104,6 +110,23 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
 
   #ghost = {running: false, start: 0, key: null, tl: null, sprites: [], transforms: [], size: null};
 
+  /**
+   * Held keys, switched on from the tool guide instead (so the mouse alone will do): steady, circle, square and half
+   * stand for Shift; whole, apart and centre for Alt. Cleared when the tool changes.
+   */
+  #sticky = {};
+
+  /** Shift held, or a guide checkbox standing in for it. */
+  #shift(event) {
+    const k = this.#sticky;
+    return !!(event?.shiftKey || k.steady || k.circle || k.square || k.half);
+  }
+
+  /** Alt held, or the guide checkbox standing in for it here ("whole", "apart" or "centre"). */
+  #alt(event, what) {
+    return !!(event?.altKey || this.#sticky[what]);
+  }
+
   #onEditorChange = what => {
     if ( what === "ghost" ) this.#syncGhost();
     this.scheduleRefresh();
@@ -148,6 +171,8 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
   _activate() {
     canvas.stage.on("pointermove", this.#onPointerMove);
     this.#syncGhost();
+    this.#sticky = {};
+    this.#showGuide();
     this.refresh();
   }
 
@@ -156,15 +181,110 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
     canvas.stage.off("pointermove", this.#onPointerMove);
     this.#draft = null;
     this.#drag = null;
+    this.#sticky = {};
     if ( Editor.preview ) Editor.setPreview(null);
     if ( Editor.picking ) Editor.setPicking(null);
     this.#stopGhost();
+    this.#hideGuide();
     this.refresh();
   }
 
   _onToolChanged(_tool) {
     this.#draft = null;
+    this.#sticky = {};
+    this.#showGuide();
     this.scheduleRefresh();
+  }
+
+  /* -------------------------------------------- */
+  /*  Tool guide (with the hub)                   */
+  /* -------------------------------------------- */
+
+  /** The guide entry of each tool (the same object every time: the hub hides a guide by identity). */
+  #guideTools = new Map();
+
+  /** The guide shown now, if any. */
+  #guideTool = null;
+
+  /** What the guide last showed, so it is redrawn only when that changes (not on every frame of a drag). */
+  #guideKey = null;
+
+  #guideFor(name) {
+    if ( !TOOLS[name] ) return null;
+    let tool = this.#guideTools.get(name);
+    if ( !tool ) {
+      tool = {name, title: toolTitle(name), control: LAYER_NAME, help: () => this.#help(name), done: () => this.#done()};
+      this.#guideTools.set(name, tool);
+    }
+    return tool;
+  }
+
+  #showGuide() {
+    const guide = hubGuide();
+    if ( !guide ) return;
+    const tool = this.active ? this.#guideFor(game.activeTool) : null;
+    if ( tool && (tool === this.#guideTool) ) return guide.refresh();
+    this.#hideGuide();
+    this.#guideTool = tool;
+    this.#guideKey = null;
+    if ( tool ) guide.show(tool);
+  }
+
+  #hideGuide() {
+    if ( this.#guideTool ) hubGuide()?.hide(this.#guideTool);
+    this.#guideTool = null;
+  }
+
+  /** Redraw the guide when what it says has changed. */
+  #refreshGuide() {
+    const guide = hubGuide();
+    if ( !guide || !this.#guideTool || !this.active ) return;
+    const key = JSON.stringify([game.activeTool, Editor.animId, Editor.stepId, Editor.sel, Editor.picking?.mode,
+      this.#draft?.nodes?.length ?? 0, this.#canUndo(), Editor.opts.snap, Editor.opts.showAll, this.#sticky,
+      Editor.anim?.name ?? null]);
+    if ( key === this.#guideKey ) return;
+    this.#guideKey = key;
+    guide.refresh();
+  }
+
+  /** The guide's Done button: finish what is being drawn, then back to selecting tokens. */
+  #done() {
+    this.finishDraft();
+    ui.controls?.activate?.({control: "tokens", tool: "select"});
+  }
+
+  /** What the tool guide shows for a tool right now. */
+  #help(name) {
+    const picking = Editor.picking;
+    const hint = picking ? {
+      tokens: "KAA.Pick.Tokens", facePoint: "KAA.Pick.FacePoint", faceToken: "KAA.Pick.FaceToken",
+      targetGroup: "KAA.Pick.TargetGroup", anchorToken: "KAA.Pick.AnchorToken", homingToken: "KAA.Pick.HomingToken",
+      symPoint: "KAA.Pick.SymPoint"
+    }[picking.mode] : null;
+    return toolHelp(name, {
+      anim: Editor.anim, step: Editor.step, sel: Editor.sel, stepNumber: Editor.stepIndex + 1,
+      drafted: this.#draft?.tool === "kaaPen" ? this.#draft.nodes.length : 0,
+      picking: picking ? {mode: picking.mode, hint} : null,
+      canUndo: this.#canUndo(),
+      sticky: this.#sticky,
+      opts: Editor.opts,
+      run: {
+        undo: () => this._onUndoKey(),
+        panel: () => game.modules.get(MODULE_ID).api.openPanel(),
+        finish: () => this.finishDraft(),
+        close: () => this.#closeDraft(),
+        back: () => this.#backDraft(),
+        discard: () => this.#discardDraft(),
+        deleteSelected: () => this._onDeleteKey(),
+        deselect: () => Editor.select(Editor.animId, null, null),
+        stopPicking: () => Editor.setPicking(null),
+        option: (key, value) => Editor.setOpt(key, value),
+        sticky: (key, value) => {
+          this.#sticky = {...this.#sticky, [key]: !!value};
+          this.#refreshGuide();
+        }
+      }
+    });
   }
 
   /** Coalesce redraw requests into one per frame. */
@@ -210,6 +330,7 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
       this.#drawHandles(this.#overlay, sel);
     }
     this.#drawDraft(this.#overlay);
+    this.#refreshGuide();
   }
 
   /**
@@ -803,7 +924,7 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
     if ( d?.nodes?.length >= 2 && (dist(q, d.nodes[0]) <= this.#hitRadius) ) return {x: d.nodes[0].x, y: d.nodes[0].y};
     const m = this.#magnet(q);
     if ( m ) q = {x: m.x, y: m.y};
-    if ( event?.shiftKey && d?.nodes?.length ) {
+    if ( this.#shift(event) && d?.nodes?.length ) {
       const last = d.nodes.at(-1);
       const a = Math.atan2(q.y - last.y, q.x - last.x);
       const step = Math.PI / 12;
@@ -841,6 +962,30 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
     if ( d.nodes.length >= 2 ) this.#commitShape({type: "path", nodes: d.nodes, closed: !!d.closed});
     this.refresh();
     return true;
+  }
+
+  /** Close the pen path into a loop and finish it (as clicking its first point does). */
+  #closeDraft() {
+    const d = this.#draft;
+    if ( (d?.tool !== "kaaPen") || (d.nodes.length < 3) ) return;
+    d.closed = true;
+    this.finishDraft();
+  }
+
+  /** Take back the last point of the pen path (as a right-click does). */
+  #backDraft() {
+    const d = this.#draft;
+    if ( d?.tool !== "kaaPen" ) return;
+    d.nodes.pop();
+    if ( !d.nodes.length ) this.#draft = null;
+    this.refresh();
+  }
+
+  /** Throw away the path being drawn (as Esc does). */
+  #discardDraft() {
+    if ( !this.#draft ) return;
+    this.#draft = null;
+    this.refresh();
   }
 
   /* -------------------------------------------- */
@@ -1038,14 +1183,7 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
   _onClickRight(event) {
     const p = event.interactionData.origin;
     const tool = game.activeTool;
-    if ( tool === "kaaPen" ) {
-      const d = this.#draft;
-      if ( !d ) return;
-      d.nodes.pop();
-      if ( !d.nodes.length ) this.#draft = null;
-      this.refresh();
-      return;
-    }
+    if ( tool === "kaaPen" ) return this.#backDraft();
     if ( tool !== "kaaEdit" ) return;
     const anim = Editor.anim;
     const step = Editor.step;
@@ -1126,7 +1264,7 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
     const hit = this.#hitPath(p, anim);
     if ( hit ) {
       Editor.select(anim.id, hit.step.id, hit.step.id === Editor.stepId ? Editor.sel : null);
-      this.#drag = {type: "move", base, p0: this.#gridSnap(p, event), stepId: hit.step.id, all: event.altKey};
+      this.#drag = {type: "move", base, p0: this.#gridSnap(p, event), stepId: hit.step.id, all: this.#alt(event, "whole")};
     }
   }
 
@@ -1228,21 +1366,21 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
       case "kaaEllipse": {
         let rx = Math.abs(dx);
         let ry = Math.abs(dy);
-        if ( event.shiftKey ) rx = ry = r;
+        if ( this.#shift(event) ) rx = ry = r;
         return {type: "ellipse", cx: a.x, cy: a.y, rx: Math.max(1, rx), ry: Math.max(1, ry), rotation: 0, sweep: 360};
       }
       case "kaaRect": {
         let w = Math.abs(dx);
         let h = Math.abs(dy);
-        if ( event.shiftKey ) w = h = Math.max(w, h);
-        if ( event.altKey ) return {type: "rect", cx: a.x, cy: a.y, w: Math.max(1, w * 2), h: Math.max(1, h * 2), rotation: 0, radius: 0};
+        if ( this.#shift(event) ) w = h = Math.max(w, h);
+        if ( this.#alt(event, "centre") ) return {type: "rect", cx: a.x, cy: a.y, w: Math.max(1, w * 2), h: Math.max(1, h * 2), rotation: 0, radius: 0};
         const cx = a.x + (Math.sign(dx || 1) * w / 2);
         const cy = a.y + (Math.sign(dy || 1) * h / 2);
         return {type: "rect", cx, cy, w: Math.max(1, w), h: Math.max(1, h), rotation: 0, radius: 0};
       }
       case "kaaPolygon": {
         let rot = toDeg(Math.atan2(dy, dx)) + 90;
-        if ( event.shiftKey ) rot = Math.round(rot / 15) * 15;
+        if ( this.#shift(event) ) rot = Math.round(rot / 15) * 15;
         return {type: "polygon", cx: a.x, cy: a.y, radius: Math.max(1, r), sides: o.polygonSides, rotation: rot,
           star: o.polygonStar, smooth: 0};
       }
@@ -1256,7 +1394,7 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
           wavelength: Math.max(8, o.waveLength * grid), form: o.waveForm};
       case "kaaFigure8": {
         const w = Math.max(2, Math.abs(dx) * 2);
-        const h = event.shiftKey ? w / 2 : Math.max(2, Math.abs(dy) * 2);
+        const h = this.#shift(event) ? w / 2 : Math.max(2, Math.abs(dy) * 2);
         return {type: "figure8", cx: a.x, cy: a.y, w, h, rotation: 0};
       }
     }
@@ -1322,7 +1460,7 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
         const v = {x: dest.x - node.x, y: dest.y - node.y};
         const other = h.kind === "hin" ? "hout" : "hin";
         node[h.kind] = v;
-        if ( !event.altKey ) {
+        if ( !this.#alt(event, "apart") ) {
           // Keep the node smooth: mirror direction, preserve the opposite handle's length
           const len = Math.hypot(node[other].x, node[other].y) || Math.hypot(v.x, v.y);
           const vl = Math.hypot(v.x, v.y) || 1;
@@ -1345,7 +1483,7 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
         const ny = (b.x - a.x) / L;
         const hgt = ((dest.x - m0.x) * nx) + ((dest.y - m0.y) * ny);
         a.bend = clamp((2 * hgt) / L, -2, 2);
-        if ( event.shiftKey ) a.bend = Math.round(a.bend * 10) / 10;
+        if ( this.#shift(event) ) a.bend = Math.round(a.bend * 10) / 10;
         if ( !Number.isFinite(a.bend) ) a.bend = saved;
         Editor.sel = {type: "segment", index: i};
         break;
@@ -1356,18 +1494,18 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
       case "ell-rx": {
         const l = local();
         sh.rx = Math.max(2, Math.abs(l.x - c.x));
-        if ( event.shiftKey ) sh.ry = sh.rx;
+        if ( this.#shift(event) ) sh.ry = sh.rx;
         break;
       }
       case "ell-ry": {
         const l = local();
         sh.ry = Math.max(2, Math.abs(l.y - c.y));
-        if ( event.shiftKey ) sh.rx = sh.ry;
+        if ( this.#shift(event) ) sh.rx = sh.ry;
         break;
       }
       case "rotate": {
         let deg = toDeg(Math.atan2(dest.y - c.y, dest.x - c.x)) - h.base;
-        if ( event.shiftKey ) deg = Math.round(deg / 15) * 15;
+        if ( this.#shift(event) ) deg = Math.round(deg / 15) * 15;
         sh.rotation = deg;
         break;
       }
@@ -1375,7 +1513,7 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
         const l = local();
         let w = Math.max(2, Math.abs(l.x - c.x) * 2);
         let hh = Math.max(2, Math.abs(l.y - c.y) * 2);
-        if ( event.shiftKey ) w = hh = Math.max(w, hh);
+        if ( this.#shift(event) ) w = hh = Math.max(w, hh);
         sh.w = w;
         sh.h = hh;
         sh.radius = Math.min(sh.radius, Math.min(w, hh) / 2);
@@ -1384,7 +1522,7 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
       case "poly-radius": {
         sh.radius = Math.max(2, dist(c, q));
         let deg = toDeg(Math.atan2(q.y - c.y, q.x - c.x)) + 90;
-        if ( event.shiftKey ) deg = Math.round(deg / 15) * 15;
+        if ( this.#shift(event) ) deg = Math.round(deg / 15) * 15;
         sh.rotation = deg;
         break;
       }
@@ -1417,7 +1555,7 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
       case "f8-size": {
         const l = local();
         sh.w = Math.max(4, Math.abs(l.x - c.x) * 2);
-        sh.h = event.shiftKey ? sh.w / 2 : Math.max(4, Math.abs(l.y - c.y) * 2);
+        sh.h = this.#shift(event) ? sh.w / 2 : Math.max(4, Math.abs(l.y - c.y) * 2);
         break;
       }
       case "point": {
@@ -1430,7 +1568,7 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
         const built = buildShape(drag.base.steps.find(st => st.id === step.id).shape);
         const n = built.lut.nearest(dest.x, dest.y);
         let f = built.lut.length > 0 ? n.d / built.lut.length : 0;
-        if ( event.shiftKey ) f = Math.round(f * 24) / 24;
+        if ( this.#shift(event) ) f = Math.round(f * 24) / 24;
         step.startOffset = f >= 1 ? 0 : f;
         break;
       }
@@ -1469,10 +1607,27 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
     return true;
   }
 
-  /** @override */
+  /** Is there anything Ctrl+Z (or the guide's Undo) would undo here? */
+  #canUndo() {
+    const id = Editor.animId;
+    return !!((id && Store.canUndo(id)) || hubHistory()?.peek?.());
+  }
+
+  /**
+   * Ctrl+Z: undo the selected animation's latest edit, or the family's latest step (with the hub) when that is newer.
+   * Edits made here are steps of the family's history too, so with the hub this undoes whatever came last.
+   * @override
+   */
   _onUndoKey(_event) {
     const id = Editor.animId;
-    if ( !id || !Store.canUndo(id) ) return false;
+    const own = id && Store.canUndo(id) ? (Store.undoTime(id) || 1) : 0;
+    const family = hubHistory();
+    const step = family?.peek?.();
+    if ( step && (step.time >= own) ) {
+      family.undo();
+      return true;
+    }
+    if ( !own ) return false;
     Store.undo(id);
     return true;
   }
@@ -1530,7 +1685,7 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
   /** The token the preview ghost imitates: first assigned token, else a selected one. */
   #ghostToken(anim) {
     const ids = anim.tokens.filter(id => canvas.scene.tokens.has(id));
-    const doc = canvas.scene.tokens.get(ids[0]) ?? canvas.tokens.controlled[0]?.document ?? null;
+    const doc = canvas.scene.tokens.get(ids[0]) ?? selectedTokens()[0]?.document ?? null;
     return doc;
   }
 

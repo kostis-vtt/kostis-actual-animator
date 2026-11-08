@@ -14,6 +14,7 @@ import {animationSVG} from "./thumbs.js";
 import {buildShape, shapeToPath, translateShape} from "./shapes.js";
 import {compileTimeline, stepEndpoints} from "./timeline.js";
 import {Playback, resolveTokens} from "./playback.js";
+import {selectedTokens} from "./family.js";
 
 const {ApplicationV2, HandlebarsApplicationMixin, DialogV2} = foundry.applications.api;
 const TPL = `modules/${MODULE_ID}/templates`;
@@ -541,7 +542,7 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       })(),
       relative: anim.motion.anchor === "relative",
       anchorToken: (() => {
-        const id = anim.tokens.find(t => scene.tokens.has(t)) ?? canvas.tokens.controlled[0]?.id;
+        const id = anim.tokens.find(t => scene.tokens.has(t)) ?? selectedTokens()[0]?.id;
         return id ? scene.tokens.get(id)?.name : null;
       })(),
       tokens, lockWarn,
@@ -551,7 +552,7 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
         players: game.users.filter(u => !u.isGM).map(u => ({id: u.id, name: u.name, checked: anim.access.users.includes(u.id)}))
       },
       pendingToken: pending ? {id: pending.id, name: pending.name} : null,
-      selectedCount: canvas.tokens.controlled.length,
+      selectedCount: selectedTokens().length,
       playingCount: playMap.get(anim.id)?.count ?? 0
     };
   }
@@ -630,7 +631,7 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       rateLabel: `${round(Editor.rate, 2)}×`,
       ghost: Editor.ghost,
       assigned: anim ? anim.tokens.filter(id => scene.tokens.has(id)).length : 0,
-      selected: canvas.tokens.controlled.length
+      selected: selectedTokens().length
     };
   }
 
@@ -833,7 +834,7 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   static #targets(anim) {
     const assigned = anim.tokens.filter(id => canvas.scene.tokens.has(id));
     if ( assigned.length ) return assigned;
-    return canvas.tokens.controlled.map(t => t.document);
+    return selectedTokens().map(t => t.document);
   }
 
   /* -------------------------------------------- */
@@ -846,7 +847,7 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     Editor.select(anim.id);
     this.#tab = "path";
     // Pre-assign selected tokens for convenience
-    const selected = canvas.tokens.controlled.map(t => t.id);
+    const selected = selectedTokens().map(t => t.id);
     if ( selected.length ) await Store.mutate(anim.id, a => {
       a.tokens = selected;
     }, {undo: false});
@@ -955,7 +956,8 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     });
     if ( !ok ) return;
     await Playback.stop(Playback.playing(canvas.scene, anim.id));
-    await Store.delete(anim.id);
+    // With the hub, Ctrl+Z (or the History window) brings it back
+    await Store.delete(anim.id, {history: true});
     Editor.select(null);
   }
 
@@ -1006,7 +1008,7 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #onAnchorToToken() {
     const anim = Editor.anim;
     if ( !anim ) return;
-    const id = anim.tokens.find(t => canvas.scene.tokens.has(t)) ?? canvas.tokens.controlled[0]?.id;
+    const id = anim.tokens.find(t => canvas.scene.tokens.has(t)) ?? selectedTokens()[0]?.id;
     const doc = id ? canvas.scene.tokens.get(id) : null;
     const first = firstGeometricStep(anim);
     if ( !doc || !first ) return;
@@ -1235,7 +1237,7 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #onAssignSelected(_event, target) {
     const anim = Editor.anim;
     if ( !anim ) return;
-    let ids = canvas.tokens.controlled.map(t => t.id);
+    let ids = selectedTokens().map(t => t.id);
     if ( this.#pendingToken && !ids.length ) ids = [this.#pendingToken];
     if ( !ids.length ) return ui.notifications.warn("KAA.Warn.SelectTokens", {localize: true});
     const replace = target.dataset.replace === "true";
@@ -1291,7 +1293,7 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #onPlaySelected() {
     const anim = Editor.anim;
     if ( !anim ) return;
-    const docs = canvas.tokens.controlled.map(t => t.document);
+    const docs = selectedTokens().map(t => t.document);
     if ( !docs.length ) return ui.notifications.warn("KAA.Warn.SelectTokens", {localize: true});
     await Playback.play(anim, docs, {rate: Editor.rate});
   }

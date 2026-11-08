@@ -1,7 +1,7 @@
 // Playback control. A token's playback is stored in a token flag; every client derives the exact pose from it.
 // Only the "authority" client writes the final resting position back to the database.
 
-import {FLAG_PLAYBACK, MODULE_ID, OPT_KEY} from "./const.js";
+import {FLAG_PLAYBACK, MODULE_ID, own} from "./const.js";
 import {facingFor, DEL, REPLACE, aimTargets, canPlay, needsTargets, newId, Store, symmetryCenterFor} from "./model.js";
 import {compileTimeline, copyArc, homingCurve} from "./timeline.js";
 import {artOffset, facingRotation} from "./facing.js";
@@ -28,12 +28,6 @@ export function tauAt(pb, now=serverNow()) {
 export function tokenPivot(doc) {
   const c = doc.getCenterPoint({x: 0, y: 0, elevation: 0});
   return {x: c.x, y: c.y};
-}
-
-/** Database (source) centre of a token. */
-export function sourceCenter(doc) {
-  const p = tokenPivot(doc);
-  return {x: doc._source.x + p.x, y: doc._source.y + p.y};
 }
 
 /** Resolve tokens given as placeables, documents or ids. */
@@ -495,11 +489,11 @@ export class Playback {
           animate: false,
           pan: false,
           movement,
-          [OPT_KEY]: {commit: true}
+          ...own({commit: true})
         });
       }
       const gone = deletions.filter(id => scene.tokens.has(id));
-      if ( gone.length ) await scene.deleteEmbeddedDocuments("Token", gone, {[OPT_KEY]: {despawn: true}});
+      if ( gone.length ) await scene.deleteEmbeddedDocuments("Token", gone, own({despawn: true}));
     } finally {
       ids.forEach(id => this.#committing.delete(id));
     }
@@ -588,9 +582,9 @@ export class Playback {
         if ( !seen.has(i) && !removed.has(i) ) creates.push(this.#copyData(doc, sourcePb, sym, i, anim, now));
       }
     }
-    if ( deletes.length ) await scene.deleteEmbeddedDocuments("Token", deletes, {[OPT_KEY]: {despawn: true}});
-    if ( updates.length ) await scene.updateEmbeddedDocuments("Token", updates, {[OPT_KEY]: {patch: true}});
-    if ( creates.length ) await scene.createEmbeddedDocuments("Token", creates, {[OPT_KEY]: {spawn: true}});
+    if ( deletes.length ) await scene.deleteEmbeddedDocuments("Token", deletes, own({despawn: true}));
+    if ( updates.length ) await scene.updateEmbeddedDocuments("Token", updates, own({patch: true}));
+    if ( creates.length ) await scene.createEmbeddedDocuments("Token", creates, own({spawn: true}));
   }
 
   /**
@@ -619,7 +613,7 @@ export class Playback {
     const pb = source?.getFlag(MODULE_ID, FLAG_PLAYBACK);
     if ( !pb || (pb.gid !== copyFlag.gid) ) return;
     const removed = Array.from(new Set([...(pb.removed ?? []), copyFlag.index]));
-    await source.update({flags: {[MODULE_ID]: {[FLAG_PLAYBACK]: REPLACE({...pb, removed})}}}, {[OPT_KEY]: {patch: true}});
+    await source.update({flags: {[MODULE_ID]: {[FLAG_PLAYBACK]: REPLACE({...pb, removed})}}}, own({patch: true}));
   }
 
   /**
@@ -642,10 +636,10 @@ export class Playback {
       if ( anim?.symmetry.keep ) release.push({_id: c.id, flags: {[MODULE_ID]: {[FLAG_COPY]: DEL()}}});
       else remove.push(c.id);
     }
-    if ( release.length ) await scene.updateEmbeddedDocuments("Token", release, {[OPT_KEY]: {patch: true}});
+    if ( release.length ) await scene.updateEmbeddedDocuments("Token", release, own({patch: true}));
     const gone = remove.filter(id => scene.tokens.has(id));
     if ( gone.length && game.user.can("TOKEN_DELETE") ) {
-      await scene.deleteEmbeddedDocuments("Token", gone, {[OPT_KEY]: {despawn: true}});
+      await scene.deleteEmbeddedDocuments("Token", gone, own({despawn: true}));
     }
   }
 
@@ -795,9 +789,9 @@ export class Playback {
       updates.push({_id: doc.id, flags: {[MODULE_ID]: {[FLAG_PLAYBACK]: REPLACE(pb)}}});
     });
     const staleIds = game.user.can("TOKEN_DELETE") ? stale.filter(id => scene.tokens.has(id) && !docs.some(d => d.id === id)) : [];
-    if ( staleIds.length ) await scene.deleteEmbeddedDocuments("Token", staleIds, {[OPT_KEY]: {despawn: true}});
-    await scene.updateEmbeddedDocuments("Token", updates, {[OPT_KEY]: {play: true}});
-    if ( creates.length ) await scene.createEmbeddedDocuments("Token", creates, {[OPT_KEY]: {spawn: true}});
+    if ( staleIds.length ) await scene.deleteEmbeddedDocuments("Token", staleIds, own({despawn: true}));
+    await scene.updateEmbeddedDocuments("Token", updates, own({play: true}));
+    if ( creates.length ) await scene.createEmbeddedDocuments("Token", creates, own({spawn: true}));
     if ( (symN > 1) && !canSpawn ) ui.notifications.warn("KAA.Warn.NoCopies", {localize: true});
     Hooks.callAll(`${MODULE_ID}.started`, scene, anim, docs);
     return docs;
@@ -830,7 +824,7 @@ export class Playback {
       byScene.set(doc.parent, list);
     }
     for ( const [s, updates] of byScene ) {
-      await s.updateEmbeddedDocuments("Token", updates, {[OPT_KEY]: {patch: true}});
+      await s.updateEmbeddedDocuments("Token", updates, own({patch: true}));
     }
   }
 

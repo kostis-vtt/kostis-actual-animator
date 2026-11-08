@@ -1,6 +1,6 @@
 // Kostis's Actual Animator — entry point.
 
-import {FLAG_PLAYBACK, LAYER_NAME, MODULE_ID, OPT_KEY} from "./const.js";
+import {FLAG_PLAYBACK, HUB_ID, LAYER_NAME, MODULE_ID, OPT_KEY} from "./const.js";
 import {KaaLayer} from "./layer.js";
 import {Runner} from "./runner.js";
 import {FLAG_COPY, Playback, resolveTokens, tokenPivot} from "./playback.js";
@@ -13,6 +13,7 @@ import {compileTimeline} from "./timeline.js";
 import {TemplateGallery, openTemplateInEditor, placeTemplate} from "./gallery.js";
 import {BUILTIN_TEMPLATES} from "./templates.js";
 import {animationTrack, trackOffset} from "./track.js";
+import {selectedTokens} from "./family.js";
 
 const TPL = `modules/${MODULE_ID}/templates`;
 
@@ -50,14 +51,19 @@ const API = {
   getAnimation: (idOrName, scene) => Store.get(idOrName, scene) ?? Store.all(scene).find(a => a.name === idOrName) ?? null,
   /**
    * Create an animation from plain data (steps with shapes in scene pixels, motion, facing, tokens…).
+   * Options: `scene`, and `sceneFlags` (your module's scene flags, written in the same update).
    * @example KAA.createAnimation({name: "Lap", steps: [{shape: {type: "ellipse", cx: 1000, cy: 800, rx: 300}}]})
    */
   createAnimation: (data, options={}) => Store.create({...data, steps: (data.steps ?? []).map(({shape, ...rest}) => defaultStep(shape, rest))}, options),
-  /** Change an animation: `changes` is merged into it, or a function receives an editable copy. */
+  /**
+   * Change an animation: `changes` is merged into it, or a function receives an editable copy. Options: `scene`,
+   * `undo` (false: the panel's Undo can't take it back), `sceneFlags`. Changes made here are not steps of the
+   * family's history (record your own).
+   */
   updateAnimation: (id, changes, options={}) => Store.mutate(id, a => {
     if ( typeof changes === "function" ) return changes(a);
     foundry.utils.mergeObject(a, changes);
-  }, options),
+  }, {...options, history: false}),
   /**
    * The drawn path of an animation, step by step, as polylines in travel order (reversed steps and loop start
    * points included). For drawing effects along a path.
@@ -88,10 +94,11 @@ const API = {
     AnimatorPanel.open({animId: id, tab: "path"});
     if ( canvas.ready ) ui.controls.activate({control: LAYER_NAME, tool: name});
   },
+  /** Delete an animation (its tokens stop where they are). Options: `scene`, `sceneFlags`. Nothing to undo. */
   deleteAnimation: async (id, options={}) => {
     // Stop tokens where they are first, so nothing snaps back to its start
     await Playback.stop(Playback.playing(options.scene ?? canvas.scene, id), {scene: options.scene});
-    return Store.delete(id, options);
+    return Store.delete(id, {...options, history: false});
   },
   /** Assign tokens to an animation (adds by default). */
   assign: async (anim, tokens, {replace=false, scene}={}) => {
@@ -100,7 +107,7 @@ const API = {
     const ids = resolveTokens(tokens, scene).map(d => d.id);
     return Store.mutate(a.id, x => {
       x.tokens = replace ? ids : Array.from(new Set([...x.tokens, ...ids]));
-    }, {scene});
+    }, {scene, history: false});
   },
   openPanel: options => AnimatorPanel.open(options),
   /** Open the template gallery (optionally applying to specific token ids). */
@@ -121,7 +128,7 @@ const API = {
       ui.notifications.warn(`Template "${nameOrId}" not found.`);
       return null;
     }
-    const docs = resolveTokens(tokens ?? canvas.tokens.controlled, scene);
+    const docs = resolveTokens(tokens ?? selectedTokens(), scene);
     const anim = await placeTemplate(tpl, docs, {scene, targets, requireTargets: play && !!docs.length});
     if ( anim && play && docs.length ) await Playback.play(anim, docs, {scene, targets, rate});
     return anim;
@@ -159,7 +166,7 @@ const API = {
         }
         for ( const n of st.shape.nodes ) Object.assign(n, {smooth: s, mode: "auto", hin: null, hout: null, bend: 0});
       }
-    }, {scene});
+    }, {scene, history: false});
   },
   /** Low-level building blocks for advanced macros. */
   internals: {Store, Playback, Runner, Editor, buildShape, compileTimeline, defaultStep, normalizeAnimation}
@@ -176,7 +183,8 @@ Hooks.once("kostisFlyingPaths.register", kfp => {
     open: () => API.openPanel(),
     actions: [
       {label: "Templates", icon: "fa-solid fa-shapes", run: () => API.openTemplates()},
-      {label: "Draw a path", icon: "fa-solid fa-pen-nib", run: () => ui.controls.activate({control: LAYER_NAME, tool: "kaaPen"})}
+      {label: "Draw a path", icon: "fa-solid fa-pen-nib", visible: () => game.user.isGM,
+        run: () => ui.controls.activate({control: LAYER_NAME, tool: "kaaPen"})}
     ]
   });
 });
@@ -300,12 +308,15 @@ function registerKeybindings() {
 function patchTokenUpdate() {
   // Our own token operations (starting, pausing, committing, spawning and removing copies) are bookkeeping, not
   // user edits: keep them out of the token layer's Ctrl+Z history, or undo would replay them and resurrect copies.
-  const TokenLayer = CONFIG.Canvas.layers.tokens?.layerClass ?? foundry.canvas.layers.TokenLayer;
-  const originalStore = TokenLayer.prototype.storeHistory;
-  TokenLayer.prototype.storeHistory = function(type, data, options) {
-    if ( options?.[OPT_KEY] ) return;
-    return originalStore.call(this, type, data, options);
-  };
+  // They carry the hub's kfpNoHistory option, which the hub's own guard honours; without the hub, guard them here.
+  if ( !game.modules.get(HUB_ID)?.active ) {
+    const TokenLayer = CONFIG.Canvas.layers.tokens?.layerClass ?? foundry.canvas.layers.TokenLayer;
+    const originalStore = TokenLayer.prototype.storeHistory;
+    TokenLayer.prototype.storeHistory = function(type, data, options) {
+      if ( options?.[OPT_KEY] ) return;
+      return originalStore.call(this, type, data, options);
+    };
+  }
 
   const afterRefreshPosition = function() {
     const rise = Runner.riseOf(this);
@@ -423,7 +434,7 @@ Hooks.on("deleteToken", (doc, options) => {
 
 Hooks.on("updateScene", (scene, changed) => {
   if ( !touchesModuleFlags(changed) ) return;
-  Store.invalidate();
+  // (No need to drop cached animations: Foundry gives every animation a new flag object when ours change)
   // Symmetry settings apply live to tokens that are already playing
   if ( game.users.activeGM?.isSelf ) Playback.reconcileSymmetry(scene);
   if ( scene !== canvas.scene ) return;
@@ -435,6 +446,11 @@ Hooks.on("updateScene", (scene, changed) => {
 
 Hooks.on("controlToken", () => {
   AnimatorPanel.instance?.requestRender(["editor", "transport"]);
+});
+
+// The family's history changed (hub): the tool guide's Undo button follows it
+Hooks.on("kostisFlyingPaths.history", () => {
+  if ( canvas?.ready && canvas[LAYER_NAME]?.active ) canvas[LAYER_NAME].scheduleRefresh();
 });
 
 Hooks.on("renderTokenHUD", onRenderTokenHUD);
