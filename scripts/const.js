@@ -24,6 +24,27 @@ export const NO_HISTORY = "kfpNoHistory";
 /** The hub relay request that has the GM make a player's symmetry copies. */
 export const RELAY_COPIES = `${MODULE_ID}.copies`;
 
+/** Hub relay requests that save or delete a player's own animation (players may not write scene flags). */
+export const RELAY_SAVE = `${MODULE_ID}.save`;
+export const RELAY_DELETE = `${MODULE_ID}.delete`;
+
+/** What players can be allowed to do (the hub's Permissions page; without the hub, only GMs edit). */
+export const PERM_PLAY = "kaa.play";
+export const PERM_EDIT = "kaa.edit";
+
+/**
+ * The most an animation a player saves may hold. The GM checks every save a player sends: more steps or points are
+ * refused, more symmetry copies are cut down to this many, and shapes are kept within reach of the scene.
+ */
+export const PLAYER_LIMITS = {
+  steps: 40,
+  nodes: 400,           // points in one path
+  totalNodes: 2000,     // points in all its paths
+  symmetry: 12,         // the token and its copies
+  tokens: 50,
+  bytes: 200000         // the size of what is sent
+};
+
 /** Options for the animator's own token operations: tagged as ours, and kept out of the Ctrl+Z history. */
 export const own = what => ({[OPT_KEY]: what, [NO_HISTORY]: true});
 

@@ -263,5 +263,58 @@ const dims = {size: 100, distance: 5};
   ok(near(d1, 0, 1e-6) && d2 > 0.05 && d2 < Math.PI / 2, `step 1 turns sharply, step 2 rounds its corner (${d1.toFixed(3)} vs ${d2.toFixed(3)} rad)`);
 }
 
+// --- 1.6.0: what a player may save, names that clash, hotbar macros (pure parts; Foundry's globals stubbed)
+{
+  let n = 0;
+  globalThis.foundry ??= {utils: {deepClone: o => structuredClone(o), randomID: () => `id${String(++n).padStart(14, "0")}`}};
+  globalThis.game ??= {i18n: {format: (k, d) => `${k} ${JSON.stringify(d ?? {})}`, localize: k => k}, user: {id: "p1", isGM: false},
+    settings: {get: () => false}, modules: {get: () => null}};
+  const {PLAYER_LIMITS} = await imp("const.js");
+  const {limitForPlayer, normalizeAnimation, uniqueName} = await imp("model.js");
+  const {macroFor, animationDragData, templateDragData} = await imp("hotbar.js");
+  const player = {id: "p1", isGM: false};
+  const tokens = new Map([["mine", {testUserPermission: u => u.id === "p1"}], ["npc", {testUserPermission: () => false}]]);
+  const scene = {dimensions: {size: 100, width: 4000, height: 3000}, tokens};
+  const reach = 2 * Math.max(4000, 3000, 50 * 100);
+  const big = normalizeAnimation({id: "a", name: "Big", owner: "someone", access: {mode: "owners"}, tokens: ["mine", "npc"],
+    symmetry: {count: 50}, steps: [
+      {shape: {type: "ellipse", cx: 1e12, cy: -1e12, rx: 1e9, ry: 5}},
+      {shape: {type: "wave", x0: 0, y0: 0, x1: 1e9, y1: 0, amplitude: 10, wavelength: 4}},
+      {shape: {type: "path", nodes: [{x: 0, y: 0}, {x: 1e15, y: 0, hout: {x: -1e15, y: 0}}]}},
+      {shape: {type: "homing", to: "target", stop: 1e6}}
+    ]});
+  const held = limitForPlayer(structuredClone(big), {prior: null, scene, user: player});
+  const [e, w, p, h] = held.steps.map(s => s.shape);
+  ok(held.owner === "p1" && held.access.mode === "setting" && held.symmetry.count === PLAYER_LIMITS.symmetry,
+    "a player's animation is theirs, who else may play it is the GM's choice, and its copies are cut down to the limit");
+  ok(e.cx === reach && e.cy === -reach && e.rx === reach && w.x1 === reach && w.wavelength === 50 && p.nodes[1].x === reach
+    && p.nodes[1].hout.x === -reach && h.stop === 100, "shapes stay within reach of the scene (no far-off or endless tracing)");
+  ok(held.tokens.join() === "mine", "only tokens the player owns can be added to it");
+  const kept = limitForPlayer(normalizeAnimation({id: "b", tokens: ["npc"], steps: []}), {prior: {tokens: ["npc"], access: {mode: "gm"}}, scene, user: player});
+  ok(kept.tokens.join() === "npc" && kept.access.mode === "gm", "(tokens the GM assigned and the GM's access stay)");
+  const tooMany = (anim, re) => { try { limitForPlayer(anim, {scene, user: player}); return false; } catch(err) { return re.test(err.message); } };
+  const pt = {shape: {type: "point", x: 0, y: 0}};
+  ok(tooMany(normalizeAnimation({steps: Array.from({length: PLAYER_LIMITS.steps + 1}, () => pt)}), /TooManySteps/),
+    `more than ${PLAYER_LIMITS.steps} steps is refused`);
+  const nodes = k => ({shape: {type: "path", nodes: Array.from({length: k}, (_v, i) => ({x: i, y: 0}))}});
+  ok(tooMany(normalizeAnimation({steps: [nodes(PLAYER_LIMITS.nodes + 1)]}), /TooManyNodes/)
+    && tooMany(normalizeAnimation({steps: Array.from({length: 6}, () => nodes(PLAYER_LIMITS.nodes))}), /TooManyNodes/)
+    && !tooMany(normalizeAnimation({steps: [nodes(PLAYER_LIMITS.nodes)]}), /./), "too many points in a path (or in all of them) is refused");
+
+  const taken = new Set(["Orbit", "Orbit (2)", "Lap"]);
+  ok(uniqueName("Orbit", taken) === "Orbit (3)" && uniqueName("Lap", taken) === "Lap (2)" && uniqueName("New", taken) === "New",
+    "a name that is taken gets (2), (3)…");
+
+  const AsyncFunction = Object.getPrototypeOf(async function() {}).constructor;
+  const tricky = 'Say "hi"\n`${x}`';
+  const ma = macroFor(animationDragData({id: "abc", name: tricky}, {id: "S"}));
+  const mt = macroFor(templateDragData({id: "builtin-orbit", name: tricky}));
+  let compiles = true;
+  try { new AsyncFunction(ma.command); new AsyncFunction(mt.command); } catch(err) { compiles = false; }
+  ok(compiles && /KAA\.play\(/.test(ma.command) && ma.command.includes('"abc"') && /KAA\.applyTemplate\(/.test(mt.command)
+    && mt.command.includes('"builtin-orbit"'), "hotbar macros are valid scripts that play the animation / apply the template (any name)");
+  ok(macroFor({type: "Item", uuid: "x"}) === null && macroFor({type: "KAA.Animation"}) === null, "other drops make no macro");
+}
+
 console.log(fails ? `\n${fails} FAILURE(S)` : "\nALL PASSED");
 process.exit(fails ? 1 : 0);

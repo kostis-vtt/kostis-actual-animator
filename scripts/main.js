@@ -1,6 +1,6 @@
 // Kostis's Actual Animator — entry point.
 
-import {FLAG_PLAYBACK, LAYER_NAME, MODULE_ID, OPT_KEY, RELAY_COPIES} from "./const.js";
+import {FLAG_PLAYBACK, LAYER_NAME, MODULE_ID, OPT_KEY, RELAY_COPIES, RELAY_DELETE, RELAY_SAVE} from "./const.js";
 import {KaaLayer} from "./layer.js";
 import {Runner} from "./runner.js";
 import {FLAG_COPY, Playback, resolveTokens, tokenPivot} from "./playback.js";
@@ -13,7 +13,8 @@ import {compileTimeline} from "./timeline.js";
 import {TemplateGallery, openTemplateInEditor, placeTemplate} from "./gallery.js";
 import {BUILTIN_TEMPLATES} from "./templates.js";
 import {animationTrack, trackOffset} from "./track.js";
-import {hub, selectedTokens} from "./family.js";
+import {hub, mayEdit, registerPermissions, selectedTokens} from "./family.js";
+import {onHotbarDrop} from "./hotbar.js";
 
 const TPL = `modules/${MODULE_ID}/templates`;
 
@@ -47,6 +48,12 @@ const API = {
   status: token => Playback.status(resolveTokens(token)[0]),
   /** Tokens currently playing (optionally on one scene / for one animation id). */
   playing: (scene, animId) => Playback.playing(scene, animId),
+  /**
+   * The tokens selected on the map (with the hub, the selection it remembers while its or the animator's controls are
+   * open). The hotbar macros play on these.
+   * @returns {Token[]}
+   */
+  selectedTokens: () => selectedTokens(),
   animations: scene => Store.all(scene),
   getAnimation: (idOrName, scene) => Store.get(idOrName, scene) ?? Store.all(scene).find(a => a.name === idOrName) ?? null,
   /**
@@ -194,16 +201,35 @@ Hooks.once("kostisFlyingPaths.register", kfp => {
   kfp.registerSubmodule({
     id: MODULE_ID,
     open: () => API.openPanel(),
-    // The panel is for the GM: players aren't offered it
-    canOpen: () => game.user.isGM,
+    // The panel is for the GM, and for players the GM allows to draw their own animations (Permissions)
+    canOpen: () => mayEdit(),
     actions: [
-      {label: "Templates", icon: "fa-solid fa-shapes", visible: () => game.user.isGM || Store.canEdit(), run: () => API.openTemplates()},
-      {label: "Draw a path", icon: "fa-solid fa-pen-nib", visible: () => game.user.isGM,
+      {label: "Templates", icon: "fa-solid fa-shapes", visible: () => mayEdit(), run: () => API.openTemplates()},
+      {label: "Draw a path", icon: "fa-solid fa-pen-nib", visible: () => mayEdit(),
         run: () => ui.controls.activate({control: LAYER_NAME, tool: "kaaPen"})}
     ]
   });
+  // What players can be allowed to do: play animations, draw their own (the GM decides on the hub's Permissions page)
+  registerPermissions(kfp);
   // A trusted player's symmetry copies are made by the GM (players may not be allowed to create tokens)
   kfp.relay?.register?.(RELAY_COPIES, (payload, user) => Playback.copiesFor(payload, user));
+  // Players may not write scene flags: the GM saves and deletes their own animations for them, after checking them
+  kfp.relay?.register?.(RELAY_SAVE, (payload, user) => Store.saveFor(payload, user));
+  kfp.relay?.register?.(RELAY_DELETE, (payload, user) => Store.deleteFor(payload, user));
+});
+
+// The GM changed what players may do: a player who may no longer draw puts the animator away
+Hooks.on("kostisFlyingPaths.permissions", () => {
+  if ( !mayEdit() ) {
+    AnimatorPanel.instance?.close();
+    TemplateGallery.instance?.render();
+    if ( canvas?.ready && canvas[LAYER_NAME]?.active ) ui.controls?.activate?.({control: "tokens", tool: "select"});
+  } else {
+    AnimatorPanel.instance?.requestRender();
+    TemplateGallery.instance?.render();
+  }
+  const hud = canvas?.tokens?.hud;
+  if ( hud?.rendered ) hud.render();
 });
 
 /* -------------------------------------------- */
@@ -291,7 +317,8 @@ function registerKeybindings() {
   game.keybindings.register(MODULE_ID, "finishPath", {
     name: "KAA.Keys.FinishPath",
     editable: [{key: "Enter"}],
-    restricted: true,
+    // (Players the GM allows to draw use it too; it does nothing unless the animator's tools are in use)
+    restricted: false,
     onDown: () => !!canvas[LAYER_NAME]?.active && canvas[LAYER_NAME].finishDraft()
   });
   game.keybindings.register(MODULE_ID, "pauseAll", {
@@ -485,6 +512,9 @@ Hooks.on("kostisFlyingPaths.history", () => {
 });
 
 Hooks.on("renderTokenHUD", onRenderTokenHUD);
+
+// An animation or a template dropped on the macro hotbar becomes a macro that plays it
+Hooks.on("hotbarDrop", onHotbarDrop);
 
 /**
  * A manual move of a playing token ends its animation (configurable). Foundry measures moves from the stored

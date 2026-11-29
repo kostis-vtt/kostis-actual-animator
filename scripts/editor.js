@@ -107,6 +107,9 @@ export class Editor {
   }
 
   static select(animId, stepId=null, sel=null) {
+    // Players work on their own animations only
+    const found = animId ? Store.get(animId) : null;
+    if ( found && !Store.canEditAnim(found) ) animId = stepId = sel = null;
     const changed = (animId !== this.animId) || (stepId !== this.stepId)
       || (JSON.stringify(sel) !== JSON.stringify(this.sel));
     if ( animId !== this.animId ) this.ghost = false;
@@ -116,9 +119,9 @@ export class Editor {
     if ( changed ) this.emit("selection");
   }
 
-  /** Make sure the selection still refers to existing data. */
+  /** Make sure the selection still refers to existing data (that this user may change). */
   static validate() {
-    if ( this.animId && !Store.get(this.animId) ) {
+    if ( this.animId && !Store.canEditAnim(Store.get(this.animId)) ) {
       this.animId = null;
       this.stepId = null;
       this.sel = null;

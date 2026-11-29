@@ -26,7 +26,7 @@
       <button type="button" class="kaa-icon-btn" data-action="locate" data-tooltip="Show on map" aria-label="Locate"><i class="fa-solid fa-location-crosshairs" inert></i></button>
       <button type="button" class="kaa-icon-btn" data-action="moveHere" data-tooltip="Move the whole animation to the centre of the view" aria-label="Move here"><i class="fa-solid fa-arrows-to-dot" inert></i></button>
       <button type="button" class="kaa-icon-btn" data-action="duplicate" data-tooltip="Duplicate" aria-label="Duplicate"><i class="fa-solid fa-clone" inert></i></button>
-      <button type="button" class="kaa-icon-btn" data-action="saveTemplate" data-tooltip="Save as a template (reuse on any scene, apply to any token)" aria-label="Save as template"><i class="fa-solid fa-book-bookmark" inert></i></button>
+      {{#if isGM}}<button type="button" class="kaa-icon-btn" data-action="saveTemplate" data-tooltip="Save as a template (reuse on any scene, apply to any token)" aria-label="Save as template"><i class="fa-solid fa-book-bookmark" inert></i></button>{{/if}}
       <button type="button" class="kaa-icon-btn" data-action="exportAnim" data-tooltip="Export JSON" aria-label="Export"><i class="fa-solid fa-file-export" inert></i></button>
       <button type="button" class="kaa-icon-btn kaa-danger" data-action="deleteAnim" data-tooltip="Delete animation" aria-label="Delete"><i class="fa-solid fa-trash" inert></i></button>
     </div>
@@ -42,7 +42,7 @@
     {{/if}}
   </div>
 
-  {{#if anim.template}}
+  {{#if (and anim.template isGM)}}
   <div class="kaa-template-bar">
     <i class="fa-solid fa-book-bookmark" inert></i>
     <span>Editing template <strong>{{anim.template.name}}</strong>. Changes here stay on this scene until you save them.</span>
@@ -456,7 +456,7 @@
         <h3><i class="fa-solid fa-snowflake" inert></i> Symmetry copies</h3>
         <div class="kaa-sym-count">
           <span class="kaa-sym-big">×<span class="kaa-sym-n">{{anim.symmetry.count}}</span></span>
-          <input type="range" name="symmetry.count" min="1" max="50" step="1" value="{{anim.symmetry.count}}" data-dtype="Number" data-suffix="">
+          <input type="range" name="symmetry.count" min="1" max="{{anim.symmetry.max}}" step="1" value="{{anim.symmetry.count}}" data-dtype="Number" data-suffix="">
         </div>
         <p class="kaa-hint">
           {{#if anim.symmetry.on}}
@@ -570,10 +570,14 @@
     </div>
     <div class="kaa-card">
       <h3><i class="fa-solid fa-user-lock" inert></i> Who can play it</h3>
+      {{#if isGM}}
       <select name="access.mode" data-dtype="String">
         {{#each anim.access.modes}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
       </select>
-      {{#if anim.access.chosen}}
+      {{else}}
+      <p class="kaa-hint">{{localize "KAA.Panel.AccessByGM"}}</p>
+      {{/if}}
+      {{#if (and anim.access.chosen isGM)}}
       <div class="kaa-chips">
         {{#each anim.access.players}}
         <label class="kaa-check"><input type="checkbox" name="access.user.{{id}}" data-dtype="Boolean" {{checked checked}}> {{name}}</label>

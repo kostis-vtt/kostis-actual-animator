@@ -16,8 +16,8 @@ The module got its own repository at version 1.4.0; the entries before it are su
   push your own edit history out.
 - With the hub, Play on selected, Assign selected and the template gallery use the tokens you had selected before
   opening the controls (Foundry lets go of them).
-- The launcher's "Draw a path" is for the GM only; the template gallery redraws once when the selection changes, not
-  once per token.
+- The launcher's "Draw a path" is for the GM (and, with the permission, players who may draw); the template gallery
+  redraws once when the selection changes, not once per token.
 - The animator's own token updates carry the hub's "not for Ctrl+Z" option; with the hub, its guard keeps them out of
   the history (the animator still guards them itself without the hub).
 - For other modules: `sceneFlags` (their scene flags, written in the same update as an animation) on create, update
@@ -29,7 +29,7 @@ The module got its own repository at version 1.4.0; the entries before it are su
   you pick, and the instructions name that button first.
 - *Edit* and *Customize* in the template gallery close it as the editor takes over (*Apply* keeps it open). When you
   can't change the scene, the gallery says why *Apply* is greyed out.
-- Players aren't offered the panel or the templates in the family launcher. A player who may not create tokens gets
+- Players aren't offered the panel or the templates in the family launcher unless the GM lets them draw. A player who may not create tokens gets
   their kaleidoscope copies from the GM (through the hub); without the hub they are told why there are none.
 - The panel has *Help* and, with the hub, *History* at the top, and *Undo* at the end of the tabs, as the family's
   other windows. The animator's windows and dialogs stay dark with Foundry's light theme (they were muddy, their
@@ -41,6 +41,19 @@ The module got its own repository at version 1.4.0; the entries before it are su
 - The ground shadow of a lifted token is drawn once and only scaled and faded as it moves (it was redrawn every frame).
 - Saving an animation no longer redraws the Scenes sidebar on every client.
 - Removed unused code.
+- Permissions, with the hub (1.4.0): the GM decides on the hub's Permissions page who may **play animations on their
+  tokens** (it starts as the world setting *Players can play animations*) and who may **draw and change their own
+  animations** (it starts as only the GM). Players allowed to draw get the animator's controls and panel in a *My
+  animations* view: they see and change only the animations they made (animations now remember who made them), with
+  every tool, Undo, Ctrl+Z and History. The GM's client saves their changes after checking them (their permission,
+  that the animation is theirs, at most 40 steps, 400 points in a path and 12 kaleidoscope copies, shapes within
+  reach of the scene, only tokens they own); the GM keeps choosing who else may play them. When the GM takes the
+  permission back, the player's panel closes. Without the hub nothing changes (only the GM draws). The Enter key that
+  finishes a path now works for those players too.
+- Template files: the gallery's *Export all* saves your templates to a `.json` file (tick templates to export only
+  those), and *Import* (GM only) adds the templates of a file, checked first. A name already taken gets " (2)".
+- Hotbar macros: drag an animation from the panel's list, or a template card from the gallery, onto the macro hotbar.
+  The macro plays it (or applies the template) on the selected tokens. `KAA.selectedTokens()` gives the tokens they use.
 
 ## 1.5.0
 

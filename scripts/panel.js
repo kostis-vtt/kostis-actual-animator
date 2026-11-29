@@ -1,7 +1,7 @@
 // The animator control panel.
 
 import {ART_FACING, EASE_PRESETS, HOMING_TARGETS, FACING_MODES, FLAG_PLAYBACK, LAYER_NAME, MODULE_ID, MODULE_TITLE, PALETTE,
-  SHAPE_TYPES, SPEED_UNITS, TOOLS} from "./const.js";
+  PLAYER_LIMITS, SHAPE_TYPES, SPEED_UNITS, TOOLS} from "./const.js";
 import {Editor} from "./editor.js";
 import {ChoiceGuard, rememberPosition, savePosition, savedPosition} from "./window-ui.js";
 import {ACCESS_MODES, Store, defaultStep, firstGeometricStep, isGeometric, newId, animationCenter, transformAnimation,
@@ -14,7 +14,8 @@ import {animationSVG} from "./thumbs.js";
 import {buildShape, shapeToPath, translateShape} from "./shapes.js";
 import {compileTimeline, stepEndpoints} from "./timeline.js";
 import {Playback, resolveTokens} from "./playback.js";
-import {hub, selectedTokens} from "./family.js";
+import {hub, hubPermissions, mayEdit, selectedTokens} from "./family.js";
+import {animationDragData, setDragData} from "./hotbar.js";
 
 const {ApplicationV2, HandlebarsApplicationMixin, DialogV2} = foundry.applications.api;
 const TPL = `modules/${MODULE_ID}/templates`;
@@ -161,13 +162,14 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
    * @param {boolean} [options.focus=true]
    */
   static open({animId, tab, tokenId, focus=true}={}) {
-    if ( !game.user.isGM ) {
-      ui.notifications.warn("KAA.Warn.GMOnly", {localize: true});
+    // The GM's; with the hub, also a player's the GM allows to draw (they see their own animations only)
+    if ( !mayEdit() ) {
+      ui.notifications.warn(hubPermissions() ? "KAA.Warn.NoEditPermission" : "KAA.Warn.GMOnly", {localize: true});
       return null;
     }
     const app = this.#instance ??= new this({position: savedPosition(this.DEFAULT_OPTIONS.id)});
     if ( tokenId ) {
-      const anim = Store.all().find(a => a.tokens.includes(tokenId));
+      const anim = Store.editable().find(a => a.tokens.includes(tokenId));
       if ( anim ) animId = anim.id;
       else {
         app.#pendingToken = tokenId;
@@ -284,6 +286,12 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     Editor.on(this.#onEditor);
     this.element.addEventListener("change", this.#onChange.bind(this));
     this.element.addEventListener("input", this.#onInput.bind(this));
+    // A row of the list dragged onto the macro hotbar makes a macro that plays it
+    this.element.addEventListener("dragstart", event => {
+      const row = event.target?.closest?.(".kaa-anim-row[data-anim-id]");
+      const anim = row ? Store.get(row.dataset.animId) : null;
+      if ( anim ) setDragData(event, animationDragData(anim, canvas.scene));
+    });
     this.#choices.watch(this.element);
     this.#statusTimer = setInterval(() => this.#updateLiveStatus(), 250);
   }
@@ -318,6 +326,8 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       scene: !!scene,
       sceneName: scene?.name ?? "",
       canEdit: Store.canEdit(scene),
+      // Players the GM allows to draw see and change only their own animations
+      isGM: !!game.user.isGM,
       hasHub: typeof hub()?.openHistory === "function",
       helpOpen: this.#help,
       picking: Editor.picking?.mode ?? null,
@@ -332,7 +342,7 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     };
     if ( !scene ) return ctx;
 
-    const all = Store.all(scene);
+    const all = Store.editable(scene);
     const playing = Playback.playing(scene);
     const playMap = new Map();
     for ( const d of playing ) {
@@ -368,7 +378,8 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       groups.get(key).push(row);
     }
     ctx.groups = [...groups.entries()].sort(([a], [b]) => (a === "") - (b === "") || a.localeCompare(b)).map(([name, rows]) => ({
-      name, label: name || "Animations", rows, count: rows.length, collapsed: this.#collapsed.has(name), named: !!name
+      name, label: name || (game.user.isGM ? "Animations" : game.i18n.localize("KAA.Panel.Mine")), rows, count: rows.length,
+      collapsed: this.#collapsed.has(name), named: !!name
     }));
     ctx.empty = !all.length;
     ctx.scenePlaying = playing.length;
@@ -631,6 +642,8 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       copies: y.count - 1,
       on: y.count > 1,
       canSpawn: game.user.can("TOKEN_CREATE"),
+      // (A player's animation has at most this many: the GM's check cuts it down)
+      max: game.user.isGM ? 50 : PLAYER_LIMITS.symmetry,
       svg: animationSVG(anim, {width: 320, height: 200})
     };
   }
@@ -978,7 +991,8 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Save the selected animation as a reusable template (available on every scene). */
   static async #onSaveTemplate() {
     const anim = Editor.anim;
-    if ( !anim ) return;
+    // (Templates are a world setting: the GM's)
+    if ( !anim || !game.user.isGM ) return;
     const esc = foundry.utils.escapeHTML;
     const options = Object.entries(TEMPLATE_CATEGORIES)
       .map(([k, c]) => `<option value="${k}" ${k === "mine" ? "selected" : ""}>${esc(c.label)}</option>`).join("");
@@ -1006,7 +1020,7 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Save the animation's current state back into the template it came from. */
   static async #onUpdateTemplate() {
     const anim = Editor.anim;
-    if ( !anim?.templateId ) return;
+    if ( !anim?.templateId || !game.user.isGM ) return;
     const tpl = await Store.updateTemplate(anim.templateId, anim);
     if ( tpl ) ui.notifications.info(game.i18n.format("KAA.Info.TemplateUpdated", {name: tpl.name}));
   }

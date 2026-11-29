@@ -3,6 +3,7 @@
 import {FLAG_PLAYBACK, MODULE_ID, MODULE_TITLE} from "./const.js";
 import {Store, canPlay} from "./model.js";
 import {Playback} from "./playback.js";
+import {mayEdit} from "./family.js";
 
 /** Remember whether the palette was open so it survives HUD re-renders. */
 let paletteOpenFor = null;
@@ -16,7 +17,8 @@ export function onRenderTokenHUD(hud, html) {
   if ( !game.user.isGM ) {
     if ( !doc.isOwner ) return;
     const running = doc.getFlag(MODULE_ID, FLAG_PLAYBACK);
-    if ( !running && !Store.all(doc.parent).some(a => a.tokens.includes(doc.id) && canPlay(a, doc)) ) return;
+    // (Players the GM allows to draw get it too, to reach the animator and the templates)
+    if ( !running && !mayEdit() && !Store.all(doc.parent).some(a => a.tokens.includes(doc.id) && canPlay(a, doc)) ) return;
   }
   const col = root.querySelector(".col.right") ?? root.querySelector(".col.left");
   if ( !col || col.querySelector(".kaa-hud-btn") ) return;
@@ -47,7 +49,7 @@ export function onRenderTokenHUD(hud, html) {
   btn.addEventListener("contextmenu", event => {
     event.preventDefault();
     event.stopPropagation();
-    if ( game.user.isGM ) game.modules.get(MODULE_ID).api.openPanel({tokenId: doc.id});
+    if ( mayEdit() ) game.modules.get(MODULE_ID).api.openPanel({tokenId: doc.id});
   });
 
   palette.addEventListener("click", async event => {
@@ -104,7 +106,7 @@ function paletteHTML(doc) {
   }).join("");
   return `<div class="kaa-hud-title"><i class="fa-solid fa-route" inert></i> Animations</div>
     ${rows || '<div class="kaa-hud-empty">No animation assigned to this token.</div>'}
-    ${game.user.isGM ? `<div class="kaa-hud-actions">
+    ${mayEdit() ? `<div class="kaa-hud-actions">
       <button type="button" class="kaa-hud-open" data-kaa="templates"><i class="fa-solid fa-shapes" inert></i> Templates</button>
       <button type="button" class="kaa-hud-open" data-kaa="open"><i class="fa-solid fa-sliders" inert></i> Animator</button>
     </div>` : ""}`;

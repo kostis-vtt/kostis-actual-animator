@@ -1,9 +1,10 @@
 // Animation data model and persistence (scene flags + world library).
 
-import {FLAG_ANIMS, MODULE_ID, PALETTE} from "./const.js";
+import {FLAG_ANIMS, MODULE_ID, PALETTE, PERM_EDIT, PLAYER_LIMITS, RELAY_DELETE, RELAY_SAVE} from "./const.js";
 import {normalizeShape, transformShape, translateShape} from "./shapes.js";
 import {stepEndpoints} from "./timeline.js";
-import {hubHistory} from "./family.js";
+import {BUILTIN_TEMPLATES, TEMPLATE_CATEGORIES} from "./templates.js";
+import {hubHistory, hubPermissions, hubRelay, mayEdit, mayPlay} from "./family.js";
 
 /* -------------------------------------------- */
 /*  Operators                                   */
@@ -182,7 +183,7 @@ export function normalizeStep(s) {
 
 /** Who may play an animation (the GM always may; players only ever on tokens they own). */
 export const ACCESS_MODES = {
-  setting: "Players who own the token, if the world setting allows it",
+  setting: "Players who own the token, if they may play animations",
   owners: "Anyone who owns the token",
   players: "Only the players chosen here (on tokens they own)",
   gm: "Only the GM"
@@ -209,7 +210,8 @@ export function canPlay(anim, doc, user=game.user) {
     case "gm": return false;
     case "owners": return true;
     case "players": return access.users.includes(user.id);
-    default: return !!game.settings.get(MODULE_ID, "playersCanPlay");
+    // (The world setting; with the hub, its permission "Play animations on their tokens")
+    default: return mayPlay(user);
   }
 }
 
@@ -247,6 +249,8 @@ export function normalizeAnimation(a) {
     height: normalizeHeightFx(a.height),
     templateId: typeof a.templateId === "string" ? a.templateId : null,
     access: normalizeAccess(a.access),
+    // Who made it: players see and change only their own (GMs, everything). Older animations have none (GM only)
+    owner: (typeof a.owner === "string") && a.owner ? a.owner : null,
     created: num(a.created, Date.now())
   };
 }
@@ -370,7 +374,7 @@ export function toTemplate(anim, gridSize, extra={}) {
     a.motion.speedUnit = "grid";
   }
   if ( (a.motion.anchor === "token") && (a.motion.anchorToken !== "target") ) a.motion.anchorToken = "target";
-  return {...a, tokens: [], rev: 0, unit: "grid", ...extra};
+  return {...a, tokens: [], rev: 0, owner: null, unit: "grid", ...extra};
 }
 
 /** Convert a grid-unit template into scene pixels. */
@@ -380,6 +384,150 @@ export function fromTemplate(tpl, gridSize) {
   const scaled = transformAnimation(a, {scale: gridSize, about: {x: 0, y: 0}});
   for ( const s of scaled.steps ) s.lift.height = a.steps.find(x => x.id === s.id)?.lift.height ?? s.lift.height;
   return scaled;
+}
+
+/* -------------------------------------------- */
+/*  What a player may save                      */
+/* -------------------------------------------- */
+
+const within = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+/** A player's shape, kept within reach of the scene (a far-off or enormous shape would take ages to trace). */
+function limitShape(shape, reach, grid) {
+  const sh = foundry.utils.deepClone(shape);
+  const at = v => within(v, -reach, reach);
+  const size = v => within(v, 0, reach);
+  switch ( sh.type ) {
+    case "path":
+      for ( const n of sh.nodes ) {
+        n.x = at(n.x);
+        n.y = at(n.y);
+        for ( const h of [n.hin, n.hout] ) if ( h ) Object.assign(h, {x: at(h.x), y: at(h.y)});
+      }
+      break;
+    case "ellipse": Object.assign(sh, {cx: at(sh.cx), cy: at(sh.cy), rx: size(sh.rx), ry: size(sh.ry)}); break;
+    case "rect": Object.assign(sh, {cx: at(sh.cx), cy: at(sh.cy), w: size(sh.w), h: size(sh.h)}); break;
+    case "polygon": Object.assign(sh, {cx: at(sh.cx), cy: at(sh.cy), radius: size(sh.radius)}); break;
+    case "spiral": Object.assign(sh, {cx: at(sh.cx), cy: at(sh.cy), r0: size(sh.r0), r1: size(sh.r1)}); break;
+    case "wave":
+      Object.assign(sh, {x0: at(sh.x0), y0: at(sh.y0), x1: at(sh.x1), y1: at(sh.y1), amplitude: at(sh.amplitude),
+        wavelength: within(sh.wavelength, grid / 2, reach)});
+      break;
+    case "figure8": Object.assign(sh, {cx: at(sh.cx), cy: at(sh.cy), w: size(sh.w), h: size(sh.h)}); break;
+    case "point": Object.assign(sh, {x: at(sh.x), y: at(sh.y)}); break;
+    case "homing": sh.stop = within(sh.stop, 0, 100); break;
+  }
+  return normalizeShape(sh);
+}
+
+/**
+ * Hold an animation a player saves to what players may save (PLAYER_LIMITS), as theirs. Too many steps or points are
+ * refused (an error with a message for the player); symmetry copies are cut down, shapes kept within reach of the
+ * scene, only tokens the player owns can be added, and who else may play it stays as the GM set it.
+ * Runs on the GM (the check that counts) and on the player's own client (so what it shows at once is what is saved).
+ * @param {object} anim                A normalised animation (changed in place and returned)
+ * @param {object} options
+ * @param {object|null} options.prior  The version saved before (null: a new animation)
+ * @param {Scene} options.scene
+ * @param {User} options.user          The player
+ * @returns {object}
+ */
+export function limitForPlayer(anim, {prior=null, scene, user}={}) {
+  const L = PLAYER_LIMITS;
+  const fail = (key, data) => {
+    throw new Error(game.i18n.format(key, data));
+  };
+  if ( anim.steps.length > L.steps ) fail("KAA.Error.TooManySteps", {max: L.steps});
+  let total = 0;
+  for ( const s of anim.steps ) {
+    const n = s.shape.type === "path" ? s.shape.nodes.length : 0;
+    if ( n > L.nodes ) fail("KAA.Error.TooManyNodes", {max: L.nodes});
+    total += n;
+  }
+  if ( total > L.totalNodes ) fail("KAA.Error.TooManyNodes", {max: L.totalNodes});
+  const d = scene?.dimensions ?? {};
+  const grid = d.size || 100;
+  const reach = 2 * Math.max(d.width || 0, d.height || 0, 50 * grid);
+  const point = p => (p ? {x: within(p.x, -reach, reach), y: within(p.y, -reach, reach)} : p);
+  const facing = f => {
+    if ( !f ) return f;
+    f.point = point(f.point);
+    f.target.tokens = f.target.tokens.slice(0, 100);
+    return f;
+  };
+  for ( const s of anim.steps ) {
+    s.shape = limitShape(s.shape, reach, grid);
+    s.label = s.label.slice(0, 120);
+    s.laps = Math.min(s.laps, 1000);
+    s.facing = facing(s.facing);
+  }
+  anim.facing = facing(anim.facing);
+  anim.symmetry.point = point(anim.symmetry.point);
+  anim.symmetry.count = Math.min(anim.symmetry.count, L.symmetry);
+  anim.folder = anim.folder.slice(0, 120);
+  anim.owner = user?.id ?? null;
+  // Who else may play it is the GM's choice
+  anim.access = normalizeAccess(prior?.access);
+  const had = new Set(prior?.tokens ?? []);
+  anim.tokens = anim.tokens.filter(id => had.has(id) || !!scene?.tokens?.get(id)?.testUserPermission?.(user, "OWNER"))
+    .slice(0, L.tokens);
+  return anim;
+}
+
+/* -------------------------------------------- */
+/*  Template files                              */
+/* -------------------------------------------- */
+
+/** The most templates one file may add. */
+const IMPORT_MAX = 500;
+
+/** The templates in a file's content: a templates file, an exported animation, a template, or a list of them. */
+function templatesIn(data) {
+  if ( Array.isArray(data) ) return data;
+  if ( !data || (typeof data !== "object") ) return [];
+  if ( data.module === MODULE_ID ) {
+    if ( Array.isArray(data.templates) ) return data.templates;
+    return data.animation ? [data.animation] : [];
+  }
+  return Array.isArray(data.steps) ? [data] : [];
+}
+
+/** A template read from a file, checked and cleaned (null: not a template). Scene animations become scale-free. */
+function templateFrom(raw, gridSize) {
+  if ( !raw || (typeof raw !== "object") || !Array.isArray(raw.steps) || !raw.steps.length || (raw.steps.length > 200) ) return null;
+  if ( raw.steps.some(s => !s || (typeof s !== "object") || !s.shape || (typeof s.shape !== "object")) ) return null;
+  try {
+    const base = normalizeAnimation({...raw, tokens: [], owner: null, templateId: null, rev: 0});
+    const grid = raw.unit === "grid";
+    const tpl = grid ? {...base, unit: "grid"} : toTemplate(base, gridSize);
+    let anchorOrigin = null;
+    if ( tpl.motion.anchor === "token" ) {
+      const o = raw.anchorOrigin;
+      if ( grid && o && Number.isFinite(Number(o.x)) && Number.isFinite(Number(o.y)) ) anchorOrigin = {x: Number(o.x), y: Number(o.y)};
+      else if ( !grid ) {
+        const c = animationCenter(base);
+        anchorOrigin = c ? {x: c.x / gridSize, y: c.y / gridSize} : null;
+      }
+    }
+    return {
+      ...tpl,
+      id: newId(),
+      templateId: null,
+      category: Object.hasOwn(TEMPLATE_CATEGORIES, raw.category) ? raw.category : "mine",
+      description: String(raw.description ?? "").slice(0, 2000),
+      anchorOrigin
+    };
+  } catch(err) {
+    return null;
+  }
+}
+
+/** A name not taken yet: "Name", else "Name (2)", "Name (3)"… */
+export function uniqueName(name, taken) {
+  if ( !taken.has(name) ) return name;
+  let n = 2;
+  while ( taken.has(`${name} (${n})`) ) n++;
+  return `${name} (${n})`;
 }
 
 /* -------------------------------------------- */
@@ -475,9 +623,29 @@ export class Store {
     return p && (p.rev > anim.rev) ? p : anim;
   }
 
+  /** May this user write the scene's flags themselves (GMs)? Players' saves go to the GM through the hub. */
+  static #direct(scene) {
+    return !!scene?.canUserModify(game.user, "update");
+  }
+
+  /**
+   * May this user add and change animations on a scene? GMs may; so may players the GM allows to draw (with the hub),
+   * who change only their own.
+   */
   static canEdit(scene) {
     scene = this.scene(scene);
-    return !!scene?.canUserModify(game.user, "update");
+    return this.#direct(scene) || (!!scene && mayEdit());
+  }
+
+  /** May a user see and change this animation in the animator? GMs, everything; players, the ones they made. */
+  static canEditAnim(anim, user=game.user) {
+    if ( !anim || !user ) return false;
+    return !!user.isGM || (!!anim.owner && (anim.owner === user.id));
+  }
+
+  /** The animations of a scene this user may change (GMs: all of them). */
+  static editable(scene) {
+    return this.all(scene).filter(a => this.canEditAnim(a));
   }
 
   /**
@@ -512,26 +680,112 @@ export class Store {
   static async save(anim, {scene, undo=true, history=undo, sceneFlags}={}) {
     scene = this.scene(scene);
     if ( !scene ) return null;
-    if ( !this.canEdit(scene) ) {
+    const direct = this.#direct(scene);
+    const prior = this.get(anim.id, scene);
+    // A player saves only their own animations, through the GM (other modules' flags can't ride along)
+    if ( !direct && (!mayEdit() || (prior && !this.canEditAnim(prior)) || sceneFlags) ) {
       ui.notifications.warn("KAA.Warn.NoPermission", {localize: true});
       return null;
     }
-    const prior = this.get(anim.id, scene);
-    const snapshot = undo && prior ? this.#pushUndo(prior) : null;
-    const before = prior ? this.#version(scene, prior) : null;
-    const next = normalizeAnimation({...anim, rev: Math.max(anim.rev ?? 0, prior?.rev ?? 0) + 1});
+    let next = normalizeAnimation({...anim, rev: Math.max(anim.rev ?? 0, prior?.rev ?? 0) + 1});
     // Deleted tokens never linger in an animation (an undo of an older version could otherwise bring them back)
     next.tokens = next.tokens.filter(id => scene.tokens.has(id));
+    if ( !prior && !next.owner ) next.owner = game.user.id;
+    if ( !direct ) {
+      try {
+        next = limitForPlayer(next, {prior, scene, user: game.user});
+      } catch(err) {
+        ui.notifications.warn(err.message);
+        return null;
+      }
+    }
+    const snapshot = undo && prior ? this.#pushUndo(prior) : null;
+    const before = prior ? this.#version(scene, prior) : null;
     const key = `${scene.id}.${next.id}`;
-    this.#pending.set(key, next);
+    const sent = next;
+    this.#pending.set(key, sent);
     try {
       // (Flags only: nothing like the Scenes sidebar needs drawing again)
-      await scene.update(this.#update({[next.id]: REPLACE(next)}, sceneFlags), {render: false});
+      if ( direct ) await scene.update(this.#update({[next.id]: REPLACE(next)}, sceneFlags), {render: false});
+      // A player's: the GM checks it, saves it and answers with what was saved
+      else next = normalizeAnimation(await hubRelay().call(RELAY_SAVE, {sceneId: scene.id, anim: sent}));
+    } catch(err) {
+      if ( direct ) throw err;
+      this.#dropUndo(sent.id, snapshot);
+      console.warn(`${MODULE_ID} | The GM did not save "${sent.name}"`, err);
+      ui.notifications.error(game.i18n.format("KAA.Error.NotSaved", {name: sent.name, error: err.message}));
+      return null;
     } finally {
-      if ( this.#pending.get(key) === next ) this.#pending.delete(key);
+      if ( this.#pending.get(key) === sent ) this.#pending.delete(key);
     }
     if ( snapshot && history ) this.#recordEdit(scene, snapshot, before, next);
     return next;
+  }
+
+  /** Take back a recorded previous version (the save it was for didn't happen). */
+  static #dropUndo(id, snapshot) {
+    const stack = snapshot ? this.#undo.get(id) : null;
+    const i = stack ? stack.lastIndexOf(snapshot) : -1;
+    if ( i >= 0 ) stack.splice(i, 1);
+  }
+
+  /** Check a player's request on the GM: the asking player may draw animations, and the scene exists. */
+  static #sceneFor(payload, user) {
+    const perms = hubPermissions();
+    if ( !game.user.isGM || !user || !perms ) throw new Error(game.i18n.localize("KAA.Error.BadRequest"));
+    perms.permissions.assert(user, PERM_EDIT);
+    const scene = game.scenes.get(payload?.sceneId);
+    if ( !scene ) throw new Error(game.i18n.localize("KAA.Error.NoScene"));
+    // (Players only reach the scene they are viewing, as for the family's other requests)
+    if ( !user.isGM && (user.viewedScene !== scene.id) ) throw new Error(game.i18n.localize("KAA.Error.NoScene"));
+    return scene;
+  }
+
+  /**
+   * Save a player's own animation (relay handler, on the active GM). The player must be allowed to draw animations and
+   * own it (or it is new); what they sent is cleaned and held to PLAYER_LIMITS, as theirs.
+   * @param {{sceneId: string, anim: object}} payload
+   * @param {User} user   Who asked (Foundry vouches for it)
+   * @returns {Promise<object>}   What was saved
+   */
+  static async saveFor(payload, user) {
+    const scene = this.#sceneFor(payload, user);
+    const data = payload?.anim;
+    const bad = () => new Error(game.i18n.localize("KAA.Error.BadRequest"));
+    if ( !data || (typeof data !== "object") || Array.isArray(data) || !/^[A-Za-z0-9]{1,64}$/.test(String(data.id ?? "")) ) throw bad();
+    if ( JSON.stringify(data).length > PLAYER_LIMITS.bytes ) throw new Error(game.i18n.localize("KAA.Error.TooBig"));
+    if ( !Array.isArray(data.steps) ) throw bad();
+    if ( data.steps.length > PLAYER_LIMITS.steps ) {
+      throw new Error(game.i18n.format("KAA.Error.TooManySteps", {max: PLAYER_LIMITS.steps}));
+    }
+    if ( data.steps.some(s => !s || (typeof s !== "object") || !s.shape || (typeof s.shape !== "object")) ) throw bad();
+    const prior = this.get(data.id, scene);
+    if ( prior && (prior.owner !== user.id) ) throw new Error(game.i18n.localize("KAA.Error.NotYours"));
+    let next;
+    try {
+      next = normalizeAnimation({...data, rev: Math.max(num(data.rev, 0), (prior?.rev ?? 0) + 1)});
+    } catch(err) {
+      throw bad();
+    }
+    next.tokens = next.tokens.filter(id => scene.tokens.has(id));
+    next = limitForPlayer(next, {prior, scene, user});
+    await scene.update(this.#update({[next.id]: REPLACE(next)}), {render: false});
+    return next;
+  }
+
+  /**
+   * Delete a player's own animation (relay handler, on the active GM).
+   * @param {{sceneId: string, id: string}} payload
+   * @param {User} user
+   * @returns {Promise<boolean>}   Whether there was one to delete
+   */
+  static async deleteFor(payload, user) {
+    const scene = this.#sceneFor(payload, user);
+    const prior = this.get(String(payload?.id ?? ""), scene);
+    if ( !prior ) return false;
+    if ( prior.owner !== user.id ) throw new Error(game.i18n.localize("KAA.Error.NotYours"));
+    await scene.update(this.#update({[prior.id]: DEL()}), {render: false});
+    return true;
   }
 
   /** An edit as a step of the family's history: it puts back the version before, unless the animation moved on. */
@@ -571,7 +825,7 @@ export class Store {
   static async create(data={}, {scene, sceneFlags}={}) {
     scene = this.scene(scene);
     const all = this.all(scene);
-    const anim = defaultAnimation({sort: (all.at(-1)?.sort ?? 0) + 10, ...data});
+    const anim = defaultAnimation({sort: (all.at(-1)?.sort ?? 0) + 10, ...data, owner: game.user.id});
     if ( !data.name ) anim.name = `Animation ${all.length + 1}`;
     return this.save(anim, {scene, undo: false, sceneFlags});
   }
@@ -584,6 +838,7 @@ export class Store {
     copy.name = `${src.name} (copy)`;
     copy.rev = 0;
     copy.tokens = [];
+    copy.owner = game.user.id;
     copy.sort = src.sort + 1;
     for ( const s of copy.steps ) s.id = newId();
     return this.save(copy, {scene, undo: false});
@@ -608,14 +863,35 @@ export class Store {
    */
   static async delete(id, {scene, history=false, sceneFlags}={}) {
     scene = this.scene(scene);
-    if ( !scene || !this.canEdit(scene) ) return;
+    if ( !scene ) return;
+    const direct = this.#direct(scene);
     const prior = this.get(id, scene);
+    // A player deletes only their own animations, through the GM
+    if ( !direct ) {
+      if ( !mayEdit() || !prior ) return;
+      if ( !this.canEditAnim(prior) || sceneFlags ) {
+        ui.notifications.warn("KAA.Warn.NoPermission", {localize: true});
+        return;
+      }
+    }
     const stack = this.#undo.get(id) ?? null;
     // The version it was at: brought back, it is that version again (so the steps of earlier edits still undo them)
     const as = prior ? this.#version(scene, prior) : null;
+    const restored = this.#restored.get(`${scene.id}.${id}`);
     this.#undo.delete(id);
     this.#restored.delete(`${scene.id}.${id}`);
-    await scene.update(this.#update({[id]: DEL()}, sceneFlags), {render: false});
+    if ( direct ) await scene.update(this.#update({[id]: DEL()}, sceneFlags), {render: false});
+    else {
+      try {
+        await hubRelay().call(RELAY_DELETE, {sceneId: scene.id, id});
+      } catch(err) {
+        // Nothing was deleted: its history stays
+        if ( stack ) this.#undo.set(id, stack);
+        if ( restored ) this.#restored.set(`${scene.id}.${id}`, restored);
+        ui.notifications.error(game.i18n.format("KAA.Error.NotDeleted", {name: prior.name, error: err.message}));
+        return;
+      }
+    }
     const family = history && prior ? hubHistory() : null;
     if ( !family ) return;
     const saved = foundry.utils.deepClone(prior);
@@ -665,6 +941,11 @@ export class Store {
     const current = this.get(id, scene);
     const before = scene ? this.#version(scene, prev) : versionKey(prev);
     const saved = await this.save({...prev, rev: current?.rev ?? prev.rev}, {scene, undo: false});
+    // (Not saved, a player's GM said no: it can still be undone)
+    if ( !saved ) {
+      stack.push(prev);
+      return null;
+    }
     // The family step of the edit before this one can still undo that edit
     if ( saved && scene ) this.#restored.set(`${scene.id}.${id}`, {key: versionKey(saved), as: before});
     return saved;
@@ -728,6 +1009,53 @@ export class Store {
   }
 
   /**
+   * The saved templates as the content of a templates file (all of them, or the given ones).
+   * @param {string[]} [ids]
+   */
+  static exportTemplates(ids) {
+    const lib = game.settings.get(MODULE_ID, "library") ?? {};
+    const templates = Object.values(lib).filter(t => t && (typeof t === "object") && (!ids?.length || ids.includes(t.id)))
+      .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    return {module: MODULE_ID, type: "templates", version: game.modules.get(MODULE_ID)?.version ?? "",
+      templates: foundry.utils.deepClone(templates)};
+  }
+
+  /**
+   * Add the templates of a file (a templates file, or an animation exported from the panel) to the saved templates.
+   * Each is checked and cleaned; one whose name is taken gets " (2)". GM only (templates are a world setting).
+   * @param {object|object[]} data      The file's parsed content
+   * @param {object} [options]
+   * @param {Scene} [options.scene]     Scene animations in the file are made scale-free at this scene's grid size
+   * @returns {Promise<{added: number, renamed: number, skipped: number}|null>}
+   */
+  static async importTemplates(data, {scene}={}) {
+    if ( !game.user.isGM ) {
+      ui.notifications.warn("KAA.Warn.TemplatesGMOnly", {localize: true});
+      return null;
+    }
+    const list = templatesIn(data);
+    const lib = foundry.utils.deepClone(game.settings.get(MODULE_ID, "library") ?? {});
+    const taken = new Set([...BUILTIN_TEMPLATES, ...Object.values(lib)].map(t => t?.name));
+    const gridSize = this.scene(scene)?.dimensions?.size ?? 100;
+    const result = {added: 0, renamed: 0, skipped: Math.max(0, list.length - IMPORT_MAX)};
+    for ( const raw of list.slice(0, IMPORT_MAX) ) {
+      const tpl = templateFrom(raw, gridSize);
+      if ( !tpl ) {
+        result.skipped++;
+        continue;
+      }
+      const name = uniqueName(tpl.name, taken);
+      if ( name !== tpl.name ) result.renamed++;
+      tpl.name = name;
+      taken.add(name);
+      lib[tpl.id] = tpl;
+      result.added++;
+    }
+    if ( result.added ) await game.settings.set(MODULE_ID, "library", lib);
+    return result;
+  }
+
+  /**
    * Insert a library template (or imported data) into a scene.
    * @param {object} data
    * @param {object} [options]
@@ -736,7 +1064,8 @@ export class Store {
   static async insert(data, {scene, at, tokens=[], link=false}={}) {
     scene = this.scene(scene);
     const scaled = data.unit === "grid" ? fromTemplate(data, scene?.dimensions?.size ?? 100) : data;
-    let anim = normalizeAnimation({...foundry.utils.deepClone(scaled), tokens, rev: 0, templateId: link ? data.id : null});
+    let anim = normalizeAnimation({...foundry.utils.deepClone(scaled), tokens, rev: 0, owner: game.user.id,
+      templateId: link ? data.id : null});
     anim.id = newId();
     for ( const s of anim.steps ) s.id = newId();
     if ( at ) {

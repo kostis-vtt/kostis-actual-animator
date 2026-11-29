@@ -10,7 +10,12 @@
       "SelectTokens": "Select one or more tokens on the map first.",
       "NoCopies": "Symmetry copies need permission to create tokens; playing without copies.",
       "NeedsTarget": "This animation flies to targets: target one or more tokens (T) first.",
-      "NotAllowed": "You aren't allowed to play this animation (the GM chooses who can, in its Tokens tab)."
+      "NotAllowed": "You aren't allowed to play this animation (the GM chooses who can, in its Tokens tab).",
+      "NoEditPermission": "The GM hasn't allowed you to draw animations. They can, in Kostis's Flying Paths: Permissions.",
+      "TemplatesGMOnly": "Only the GM can add saved templates (they belong to the world).",
+      "NoTemplatesToExport": "There are no saved templates to export. Save an animation as a template first.",
+      "NoTemplatesInFile": "No templates found in that file. Choose a file exported from the template gallery (or an animation exported from the animator).",
+      "NoMacroPermission": "You aren't allowed to make script macros in this world (Foundry's \"Use script macros\" permission)."
     },
     "Info": {
       "MinNodes": "A path needs at least two nodes (three for a closed loop).",
@@ -19,7 +24,9 @@
       "SavedToLibrary": "Template \"{name}\" saved. Find it under My templates in the template gallery.",
       "Converted": "Converted into an editable curve. Drag its nodes and handles freely.",
       "TemplateApplied": "\"{name}\" applied to {count} token(s).",
-      "TemplateUpdated": "Template \"{name}\" updated."
+      "TemplateUpdated": "Template \"{name}\" updated.",
+      "TemplatesImported": "{added} template(s) added to My templates ({renamed} renamed because the name was taken, {skipped} skipped).",
+      "TemplatesExported": "{count} template(s) saved to a file."
     },
     "Pick": {
       "Tokens": "Click tokens on the map to assign or unassign them. Click Done picking in the panel when you're done (or right-click the map, or press Esc).",
@@ -38,7 +45,7 @@
       },
       "PlayersCanPlay": {
         "Name": "Players can play animations",
-        "Hint": "Lets players use the Token HUD to play, pause and stop the animations assigned to tokens they own."
+        "Hint": "Lets players use the Token HUD to play, pause and stop the animations assigned to tokens they own. With Kostis's Flying Paths, its Permissions page decides instead (this setting is only where it starts)."
       },
       "StartLead": {
         "Name": "Start sync delay (ms)",
@@ -211,6 +218,57 @@
         "half": "Half as tall (as Shift)",
         "halfHint": "Draw it half as tall as it is wide, as holding Shift does"
       }
+    },
+    "Error": {
+      "TooManySteps": "Too many steps: an animation of yours can have at most {max}.",
+      "TooManyNodes": "Too many points: a path of yours can have at most {max} (a few hundred is plenty; freehand draws fewer if you go slower).",
+      "TooBig": "This animation is too big to send to the GM.",
+      "NotYours": "That animation isn't yours: you can only change the animations you made.",
+      "BadRequest": "The GM couldn't read that animation.",
+      "NoScene": "That scene doesn't exist any more.",
+      "NotSaved": "\"{name}\" wasn't saved: {error}",
+      "NotDeleted": "\"{name}\" wasn't deleted: {error}",
+      "NotJSON": "That file isn't a templates file (it isn't JSON).",
+      "MacroFailed": "Couldn't make the macro: {error}"
+    },
+    "Permissions": {
+      "Play": {
+        "Label": "Play animations on their tokens",
+        "Hint": "From the Token HUD, the animator panel or a hotbar macro, on tokens they own. Each animation's \"Who can play it\" (Tokens tab) still applies."
+      },
+      "Edit": {
+        "Label": "Draw and change their own animations",
+        "Hint": "Opens the animator for them: they see and change only the animations they made, and the GM's client saves them. Players can't change saved templates."
+      }
+    },
+    "Panel": {
+      "Mine": "My animations",
+      "MineEmpty": "You have no animations on this scene yet.",
+      "MineHint": "You see only the animations you made. The GM sees them all.",
+      "AccessByGM": "The GM decides who else can play it.",
+      "HelpHotbar": "Hotbar: drag an animation from the list onto the macro hotbar. The macro plays it on the selected tokens (on its own tokens when none are selected).",
+      "HelpMine": "Yours only: you see and change the animations you made. The GM's client saves them, so the GM must be connected."
+    },
+    "Gallery": {
+      "Locked": "Apply and Edit are for the GM: only someone allowed to change this scene can add templates to it.",
+      "LockedHub": "Apply and Edit need the GM's permission to draw animations (Kostis's Flying Paths: Permissions).",
+      "ExportAll": "Export all",
+      "ExportPicked": "Export {count}",
+      "ExportHint": "Save your templates to a file (the ticked ones, or all of them when none are ticked), to keep or to use in another world",
+      "ExportNone": "No saved templates yet: save an animation as a template first",
+      "Import": "Import",
+      "ImportHint": "Add the templates of a file (exported from this gallery, or an animation exported from the animator). Names already taken get (2)",
+      "Pick": "Tick for Export",
+      "Unpick": "Untick (not exported)",
+      "CustomizeHint": "Put an editable copy on the scene, as your own animation"
+    },
+    "Hotbar": {
+      "DragAnimation": "Drag onto the hotbar for a macro that plays it on the selected tokens",
+      "DragTemplate": "Drag onto the hotbar for a macro that applies it to the selected tokens"
+    },
+    "Macro": {
+      "Play": "Play {name}",
+      "Apply": "Apply {name}"
     }
   }
 }

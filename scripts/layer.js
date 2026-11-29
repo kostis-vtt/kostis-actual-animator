@@ -10,7 +10,7 @@ import {Playback, composePose, tokenPivot} from "./playback.js";
 import {facingRotation} from "./facing.js";
 import {liftHeight} from "./lift.js";
 import {copyTransform, transformDirection, transformPoint} from "./symmetry.js";
-import {hubGuide, hubHistory, selectedTokens} from "./family.js";
+import {hubGuide, hubHistory, mayEdit, selectedTokens} from "./family.js";
 import {toolHelp, toolTitle} from "./guides.js";
 
 const newGraphics = () => new (PIXI.smooth?.SmoothGraphics ?? PIXI.Graphics)();
@@ -68,7 +68,8 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
       title: MODULE_TITLE,
       layer: LAYER_NAME,
       icon: "fa-solid fa-route",
-      visible: game.user.isGM,
+      // The GM's; with the hub, also for players the GM allows to draw their own animations (Permissions)
+      visible: mayEdit(),
       activeTool: "kaaEdit",
       onChange: (_event, active) => {
         if ( active ) canvas[LAYER_NAME]?.activate();
@@ -312,7 +313,8 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
     if ( !this.active && !showRunning ) return;
     Editor.validate();
 
-    const anims = Store.all();
+    // (A player sees only their own paths)
+    const anims = showRunning ? Store.all() : Store.editable();
     if ( showRunning ) {
       const playing = new Set(Playback.playing(canvas.scene).map(d => d.getFlag(MODULE_ID, FLAG_PLAYBACK)?.anim));
       for ( const a of anims ) if ( playing.has(a.id) ) this.#drawAnim(this.#paths, a, {selected: false, alpha: 0.45});
@@ -1112,7 +1114,7 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
       }
     }
     if ( Editor.opts.showAll ) {
-      for ( const other of Store.all().reverse() ) {
+      for ( const other of Store.editable().reverse() ) {
         if ( other.id === Editor.animId ) continue;
         const hit = this.#hitPath(p, other);
         if ( hit ) {

@@ -30,9 +30,13 @@
     {{#unless canEdit}}
     <div class="kaa-gallery-target kaa-gallery-locked">
       <i class="fa-solid fa-lock" inert></i>
-      <span class="kaa-muted">{{#if scene}}Apply and Edit are for the GM: only someone allowed to change this scene can add templates to it.{{else}}Open a scene to add templates to it.{{/if}}</span>
+      <span class="kaa-muted">{{#if scene}}{{lockedHint}}{{else}}Open a scene to add templates to it.{{/if}}</span>
     </div>
     {{/unless}}
+    <div class="kaa-gallery-files">
+      <button type="button" class="kaa-btn kaa-small" data-action="exportTemplates" {{#unless saved}}disabled{{/unless}} data-tooltip="{{#if saved}}{{localize "KAA.Gallery.ExportHint"}}{{else}}{{localize "KAA.Gallery.ExportNone"}}{{/if}}"><i class="fa-solid fa-file-export" inert></i> {{#if picked}}{{localize "KAA.Gallery.ExportPicked" count=picked}}{{else}}{{localize "KAA.Gallery.ExportAll"}}{{/if}}</button>
+      {{#if isGM}}<button type="button" class="kaa-btn kaa-small" data-action="importTemplates" data-tooltip="{{localize "KAA.Gallery.ImportHint"}}"><i class="fa-solid fa-file-import" inert></i> {{localize "KAA.Gallery.Import"}}</button>{{/if}}
+    </div>
   </aside>
 
   <div class="kaa-gallery-grid">
@@ -44,12 +48,14 @@
     </div>
     {{/if}}
     {{#each cards}}
-    <article class="kaa-card-tpl" data-template-id="{{id}}" data-search="{{search}}" {{#if hidden}}hidden{{/if}}>
+    <article class="kaa-card-tpl {{#if picked}}picked{{/if}}" data-template-id="{{id}}" data-search="{{search}}" draggable="true" {{#if hidden}}hidden{{/if}}>
       <div class="kaa-thumb-wrap">{{{svg}}}</div>
       <div class="kaa-tpl-body">
         <header>
+          <span class="kaa-drag-grip" data-tooltip="{{localize "KAA.Hotbar.DragTemplate"}}" aria-label="{{localize "KAA.Hotbar.DragTemplate"}}"><i class="fa-solid fa-grip-vertical" inert></i></span>
           <strong>{{name}}</strong>
-          {{#if mine}}<button type="button" class="kaa-icon-btn kaa-danger" data-action="deleteTemplate" data-tooltip="Delete template" aria-label="Delete"><i class="fa-solid fa-trash" inert></i></button>{{/if}}
+          {{#if mine}}<button type="button" class="kaa-icon-btn {{#if picked}}active{{/if}}" data-action="pickTemplate" data-tooltip="{{#if picked}}{{localize "KAA.Gallery.Unpick"}}{{else}}{{localize "KAA.Gallery.Pick"}}{{/if}}" aria-label="{{localize "KAA.Gallery.Pick"}}" aria-pressed="{{#if picked}}true{{else}}false{{/if}}"><i class="fa-regular {{#if picked}}fa-square-check{{else}}fa-square{{/if}}" inert></i></button>{{/if}}
+          {{#if editable}}<button type="button" class="kaa-icon-btn kaa-danger" data-action="deleteTemplate" data-tooltip="Delete template" aria-label="Delete"><i class="fa-solid fa-trash" inert></i></button>{{/if}}
         </header>
         <p>{{description}}</p>
         <div class="kaa-badges">
@@ -58,7 +64,7 @@
       </div>
       <footer>
         <button type="button" class="kaa-btn kaa-primary kaa-small" data-action="applyTemplate" {{#unless ../targets}}disabled{{/unless}} {{#unless ../canEdit}}disabled{{/unless}} data-tooltip="Add it to the scene, assign the selected tokens and play"><i class="fa-solid fa-play" inert></i> Apply</button>
-        <button type="button" class="kaa-btn kaa-small" data-action="editTemplate" {{#unless ../canEdit}}disabled{{/unless}} data-tooltip="{{#if mine}}Open this template in the editor; save your changes back to it from there{{else}}Open an editable copy in the editor; save it as your own template from there{{/if}}"><i class="fa-solid fa-pen" inert></i> {{#if mine}}Edit{{else}}Customize{{/if}}</button>
+        <button type="button" class="kaa-btn kaa-small" data-action="editTemplate" {{#unless ../canEdit}}disabled{{/unless}} data-tooltip="{{#if editable}}Open this template in the editor; save your changes back to it from there{{else}}{{#if ../isGM}}Open an editable copy in the editor; save it as your own template from there{{else}}{{localize "KAA.Gallery.CustomizeHint"}}{{/if}}{{/if}}"><i class="fa-solid fa-pen" inert></i> {{#if editable}}Edit{{else}}Customize{{/if}}</button>
       </footer>
     </article>
     {{/each}}

@@ -7,7 +7,8 @@ import {Playback, resolveTokens, tokenPivot} from "./playback.js";
 import {BUILTIN_TEMPLATES, TEMPLATE_CATEGORIES} from "./templates.js";
 import {animationSVG} from "./thumbs.js";
 import {rememberPosition, savePosition, savedPosition} from "./window-ui.js";
-import {selectedTokens} from "./family.js";
+import {hubPermissions, selectedTokens} from "./family.js";
+import {setDragData, templateDragData} from "./hotbar.js";
 
 const {ApplicationV2, HandlebarsApplicationMixin, DialogV2} = foundry.applications.api;
 
@@ -76,6 +77,38 @@ export function placementPoint(tpl, tokens, scene=canvas.scene, targets) {
   return tokens.length ? center(tokens[0]) : {x: canvas.stage.pivot.x, y: canvas.stage.pivot.y};
 }
 
+/**
+ * Add the templates of a file to the saved templates (GM only), and say how it went.
+ * @param {string} text   The file's content
+ * @returns {Promise<{added: number, renamed: number, skipped: number}|null>}
+ */
+export async function importTemplateFile(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch(err) {
+    ui.notifications.error("KAA.Error.NotJSON", {localize: true});
+    return null;
+  }
+  const result = await Store.importTemplates(data, {scene: canvas?.scene});
+  if ( !result ) return null;
+  if ( !result.added ) ui.notifications.warn("KAA.Warn.NoTemplatesInFile", {localize: true});
+  else ui.notifications.info(game.i18n.format("KAA.Info.TemplatesImported", result));
+  return result;
+}
+
+/** Ask for a file on this computer (resolves with it, or null if none was chosen). */
+function chooseFile(accept) {
+  return new Promise(resolve => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = accept;
+    input.addEventListener("change", () => resolve(input.files?.[0] ?? null), {once: true});
+    input.addEventListener("cancel", () => resolve(null), {once: true});
+    input.click();
+  });
+}
+
 export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static DEFAULT_OPTIONS = {
@@ -89,7 +122,10 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
       applyTemplate: TemplateGallery.#onApply,
       addTemplate: TemplateGallery.#onAdd,
       editTemplate: TemplateGallery.#onEdit,
-      deleteTemplate: TemplateGallery.#onDelete
+      deleteTemplate: TemplateGallery.#onDelete,
+      pickTemplate: TemplateGallery.#onPick,
+      exportTemplates: TemplateGallery.#onExport,
+      importTemplates: TemplateGallery.#onImport
     }
   };
 
@@ -124,6 +160,9 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
 
   #tokenIds = null;
 
+  /** Saved templates chosen for Export (none: Export takes them all). */
+  #picked = new Set();
+
   /** @override */
   setPosition(position) {
     const out = super.setPosition(position);
@@ -133,7 +172,11 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** @override */
   async _prepareContext(_options) {
-    const mine = Store.library().map(t => ({...t, mine: true}));
+    const library = Store.library();
+    // (Templates deleted since were chosen for nothing)
+    for ( const id of this.#picked ) if ( !library.some(t => t.id === id) ) this.#picked.delete(id);
+    const isGM = !!game.user.isGM;
+    const mine = library.map(t => ({...t, mine: true}));
     const all = [...BUILTIN_TEMPLATES.map(t => ({...t, mine: false})), ...mine];
     const q = this.#search.trim().toLowerCase();
     const inCategory = t => (this.#category === "all") || (this.#category === "mine" ? t.mine : t.category === this.#category);
@@ -143,6 +186,8 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
       const loop = t.motion?.loop && (t.motion.loop !== "none");
       return {
         id: t.id, name: t.name, description: t.description || "", mine: t.mine, builtin: !t.mine,
+        // Only the GM changes saved templates (they are a world setting); anyone may copy one onto the scene
+        editable: t.mine && isGM, picked: this.#picked.has(t.id),
         category: TEMPLATE_CATEGORIES[t.category]?.label ?? "My templates",
         svg: animationSVG(t, {width: 200, height: 120}),
         badges: [
@@ -169,8 +214,12 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
       targets: targets.length, targetNames: names(targets),
       aimed: aimed.length, aimedNames: names(aimed),
       canEdit: Store.canEdit(),
+      lockedHint: game.i18n.localize(hubPermissions() ? "KAA.Gallery.LockedHub" : "KAA.Gallery.Locked"),
       scene: !!canvas.scene,
-      empty: !cards.length
+      empty: !cards.length,
+      isGM,
+      saved: library.length,
+      picked: this.#picked.size
     };
   }
 
@@ -184,6 +233,12 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
       for ( const card of this.element.querySelectorAll(".kaa-card-tpl") ) {
         card.hidden = !!q && !card.dataset.search.includes(q);
       }
+    });
+    // A card dragged onto the macro hotbar makes a macro that applies it to the selected tokens
+    this.element.addEventListener("dragstart", event => {
+      const card = event.target?.closest?.(".kaa-card-tpl[data-template-id]");
+      const tpl = card ? this.#find(card.dataset.templateId) : null;
+      if ( tpl ) setDragData(event, templateDragData(tpl));
     });
     // The hook fires once per token while a selection changes: redraw once it has settled
     this.#refresh = () => {
@@ -251,7 +306,7 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
    */
   static async #onEdit(_event, target) {
     const tpl = this.#find(target.closest("[data-template-id]").dataset.templateId);
-    if ( tpl ) await this.#openInEditor(tpl, {link: !tpl.builtin});
+    if ( tpl ) await this.#openInEditor(tpl, {link: !tpl.builtin && game.user.isGM});
   }
 
   /**
@@ -264,9 +319,36 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
     return anim;
   }
 
+  /** Choose a saved template for Export (or let go of it). */
+  static #onPick(_event, target) {
+    const id = target.closest("[data-template-id]")?.dataset.templateId;
+    if ( !id ) return;
+    if ( this.#picked.has(id) ) this.#picked.delete(id);
+    else this.#picked.add(id);
+    this.render();
+  }
+
+  /** Save the chosen templates (or all saved ones) to a file on this computer. */
+  static #onExport() {
+    const data = Store.exportTemplates([...this.#picked]);
+    if ( !data.templates.length ) return ui.notifications.warn("KAA.Warn.NoTemplatesToExport", {localize: true});
+    const name = data.templates.length === 1 ? (String(data.templates[0].name).slugify?.() || "template") : "templates";
+    foundry.utils.saveDataToFile(JSON.stringify(data, null, 2), "application/json", `kaa-${name}.json`);
+    ui.notifications.info(game.i18n.format("KAA.Info.TemplatesExported", {count: data.templates.length}));
+  }
+
+  /** Add the templates of a file on this computer (GM only). */
+  static async #onImport() {
+    if ( !game.user.isGM ) return ui.notifications.warn("KAA.Warn.TemplatesGMOnly", {localize: true});
+    const file = await chooseFile(".json,application/json");
+    if ( !file ) return;
+    const result = await importTemplateFile(await file.text());
+    if ( result?.added && this.rendered ) this.render();
+  }
+
   static async #onDelete(_event, target) {
     const tpl = this.#find(target.closest("[data-template-id]").dataset.templateId);
-    if ( !tpl ) return;
+    if ( !tpl || !game.user.isGM ) return;
     const ok = await DialogV2.confirm({
       window: {title: "Delete template"},
       content: `<p>Delete the template <strong>${foundry.utils.escapeHTML(tpl.name)}</strong>?</p>`

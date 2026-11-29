@@ -21,8 +21,9 @@
     {{#if empty}}
     <div class="kaa-empty">
       <i class="fa-solid fa-route" inert></i>
-      <p>No animations on this scene yet.</p>
+      <p>{{#if isGM}}No animations on this scene yet.{{else}}{{localize "KAA.Panel.MineEmpty"}}{{/if}}</p>
       <p class="kaa-muted">Create one, then draw its path on the map.</p>
+      {{#unless isGM}}<p class="kaa-muted">{{localize "KAA.Panel.MineHint"}}</p>{{/unless}}
     </div>
     {{/if}}
     {{#each groups}}
@@ -37,7 +38,8 @@
       {{#unless collapsed}}
       {{#each rows}}
       <div class="kaa-anim-row {{#if selected}}selected{{/if}} {{#if playing}}is-playing{{/if}} {{#if paused}}is-paused{{/if}}"
-           data-action="selectAnim" data-anim-id="{{id}}" data-search="{{search}}" {{#if hidden}}hidden{{/if}}>
+           data-action="selectAnim" data-anim-id="{{id}}" data-search="{{search}}" draggable="true" {{#if hidden}}hidden{{/if}}>
+        <span class="kaa-drag-grip" data-tooltip="{{localize "KAA.Hotbar.DragAnimation"}}" aria-label="{{localize "KAA.Hotbar.DragAnimation"}}"><i class="fa-solid fa-grip-vertical" inert></i></span>
         <span class="kaa-swatch" style="--c: {{color}}"></span>
         <div class="kaa-anim-meta">
           <div class="kaa-anim-name">{{name}}</div>

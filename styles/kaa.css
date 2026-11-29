@@ -170,6 +170,12 @@
   transition: background 100ms;
 }
 .kaa-panel .kaa-anim-row:hover { background: var(--kaa-bg-2); }
+/* Rows and template cards can be dragged onto the macro hotbar: the grip says so */
+.kaa-panel .kaa-drag-grip { flex: 0 0 auto; margin-right: -4px; color: var(--kaa-muted); font-size: 11px; cursor: grab; opacity: 0.5; }
+.kaa-panel .kaa-anim-row:hover .kaa-drag-grip,
+.kaa-gallery .kaa-card-tpl:hover .kaa-drag-grip { opacity: 1; }
+.kaa-panel .kaa-anim-row[draggable="true"]:active,
+.kaa-gallery .kaa-card-tpl[draggable="true"]:active { cursor: grabbing; }
 .kaa-panel .kaa-anim-row.selected { background: var(--kaa-bg-3); border-color: var(--kaa-line-2); }
 .kaa-panel .kaa-anim-meta { flex: 1; min-width: 0; }
 .kaa-panel .kaa-anim-name { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
@@ -751,6 +757,9 @@
   transition: border-color 120ms, transform 120ms;
 }
 .kaa-gallery .kaa-card-tpl:hover { border-color: var(--kaa-line-2); transform: translateY(-1px); }
+.kaa-gallery .kaa-card-tpl.picked { border-color: var(--kaa-accent-2); }
+.kaa-gallery .kaa-gallery-files { display: flex; flex-wrap: wrap; gap: 6px; }
+.kaa-gallery .kaa-gallery-files .kaa-btn { flex: 1; justify-content: center; }
 .kaa-gallery .kaa-card-tpl .kaa-thumb-wrap { border-radius: 0; }
 .kaa-gallery .kaa-tpl-body { flex: 1; padding: 8px 10px 4px; }
 .kaa-gallery .kaa-tpl-body header { display: flex; align-items: center; gap: 6px; }

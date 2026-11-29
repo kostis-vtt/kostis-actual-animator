@@ -23,7 +23,7 @@ map is free, and comes back just as it was as soon as you have picked. Clicking 
 right-click the map (or press Escape) to cancel. *Click tokens on map* goes on until you press its button again, which
 now says **Done picking** (right-click and Escape end it too).
 
-The panel is for the GM: players aren't offered it. **Help** (top right) explains how it works; with the Kostis's
+The panel is for the GM (with the hub, the GM can let players draw their own animations: see [Permissions](#permissions)). **Help** (top right) explains how it works; with the Kostis's
 Flying Paths hub, **History** next to it opens the family's undo history. **Undo** is at the end of the tabs.
 
 1. Enable the module (Game Settings → Manage Modules).
@@ -147,7 +147,8 @@ Tokens with *Lock Rotation* enabled in their token settings won't visibly turn. 
 - **Stop** has three modes: stop here, stop and return to the start, or stop and jump to the end. **Restart** starts over.
 - **Preview** runs the module's mascot, a small winged comet, along the animation on the map without moving any token. It looks the same whichever token is selected, runs at the panel's **Rate**, flies homing legs at your current targets and shows one mascot per symmetry copy.
 - **Token HUD**: the route button opens a palette with play, pause and stop for that token's animations. Right-click it to open the panel focused on that token.
-- **Who can play it** (Tokens tab): as the world setting *Players can play animations* says (the default), anyone who owns the token, only chosen players, or only the GM. Players always play on tokens they own, from the token's HUD, at whatever they have targeted. The GM can play everything.
+- **Who can play it** (Tokens tab): players who may play animations (the default: the world setting *Players can play animations*, or with the hub its permission, see [Permissions](#permissions)), anyone who owns the token, only chosen players, or only the GM. Players always play on tokens they own, from the token's HUD, at whatever they have targeted. The GM can play everything.
+- **Hotbar macros**: drag an animation from the panel's list (the grip at the left of its row) onto the macro hotbar. The macro plays it on the selected tokens, or on its own tokens when none are selected. It finds the animation by name on other scenes. Templates work the same way (see below).
 - Dragging a playing token by hand stops its animation. You can turn this off in the module settings.
 
 ## Templates
@@ -162,7 +163,10 @@ Save any animation as **your own template** (book icon in the panel header). Tem
 
 - **Edit** (your templates) places the template on the scene and opens it in the editor with its path visible (the gallery closes). A bar at the top lets you **Save to template** once you're happy.
 - **Customize** (built-ins) gives you an editable copy you can save as your own (the gallery closes too; Apply keeps it open).
-- Apply and Edit need permission to change the scene (normally the GM): when you don't have it, the gallery says so.
+- Apply and Edit need permission to change the scene (normally the GM), or with the hub the permission to draw animations: when you don't have it, the gallery says so.
+- **Hotbar**: drag a card (the grip next to its name) onto the macro hotbar. The macro applies the template to the selected tokens and plays it.
+
+**Template files**: *Export all* saves your templates to a `.json` file, to keep or to take to another world. Tick the box next to a template's name to export only the ticked ones (the button then says *Export 2*, and so on). *Import* (GM only) asks for a file and adds its templates under *My templates*. Each one is checked first: anything that isn't a template is skipped, and a name that is already taken gets " (2)". An animation exported from the panel can be imported as a template too.
 - Relative animations show faint outlines where each assigned token will actually run them, and **Move path to token** brings the drawn path to the token.
 
 ## Transform
@@ -171,7 +175,20 @@ The *Transform* row in the Path tab rotates (±15°, 90°) or scales (±10%) the
 
 ## Import and export
 
-Export and import animations as JSON.
+Export and import animations as JSON (the panel header and the list's import button). The template gallery saves and reads template files (see [Templates](#templates)).
+
+## Permissions
+
+Without the *Kostis's Flying Paths* hub, the animator is the GM's: only the GM opens the panel and its controls, and the world setting *Players can play animations* lets players play animations on tokens they own.
+
+With the hub (1.4.0 or later), the GM decides on the hub's Permissions page: **Configure Settings → Kostis's Flying Paths → Who may do what**, or **Who may do what** in the family launcher. For each permission, pick who may (players, trusted players, assistant GMs, or only the GM), and give any player their own yes or no. GMs may always do everything.
+
+- **Play animations on their tokens**: players play, pause and stop animations on tokens they own, from the Token HUD, the panel or a hotbar macro. It starts as the world setting *Players can play animations* says. Each animation's *Who can play it* (Tokens tab) still applies on top.
+- **Draw and change their own animations**: players get the animator's controls and panel, in a *My animations* view. They see only the animations they made, and can create new ones, draw with every tool, change all their settings, apply and customize templates, duplicate and delete their own. Undo, Ctrl+Z and History work for their changes. The GM sees and changes everything. Only the GM chooses who else may play a player's animation and saves or changes templates. It starts as only the GM.
+
+Players may not write a scene's data, so the GM's client saves their animations: **a GM must be connected** while they draw. The GM's client checks every change: the player must have the permission and own the animation, and an animation of theirs may have at most 40 steps, 400 points in a path (2000 in all) and 12 kaleidoscope copies (the token included). Shapes are kept within reach of the scene, and they can only add tokens they own.
+
+**Hotbar macros** are script macros. A player needs Foundry's *Use script macros* permission to make one (they are told if they don't have it). From Foundry 14.371, a script macro a player writes may also need the GM's approval before it runs.
 
 ## Macro API
 
@@ -201,6 +218,7 @@ KAA.applyTemplate("Drop & bounce", canvas.tokens.controlled);
 KAA.applyTemplate("Homing hammer", [hammerToken]);   // flies at the tokens you have targeted
 KAA.applyTemplate("Homing hammer", [hammerToken], {targets: [goblin.id]});   // or at explicit targets
 KAA.templates();                      // built-in + your own
+KAA.selectedTokens();                 // the selected tokens (with the hub, the ones it remembers): what hotbar macros use
 KAA.openTemplates();
 KAA.editTemplate("Orbit & strike", {tokens: canvas.tokens.controlled});   // put it on the map to edit by hand
 
@@ -217,7 +235,7 @@ The same object is available as `game.modules.get("kostis-actual-animator").api`
 
 ## Kostis's Flying Paths
 
-The animator is part of the **Kostis's Flying Paths** family. With the *Kostis's Flying Paths* hub enabled (1.4.0 or later) it appears in the family launcher, its tools get guides and hover cards, and its edits join the family's undo history; the other members build on it: *Kostis's Particle Effects* flies its orbs and missiles along animator templates and paints its effect walls along animator paths, and *Kostis's Auto-Patrol System* turns its generated patrol routes into animator animations. The animator works fine on its own as well. Hooks `kostis-actual-animator.started` and `kostis-actual-animator.stopped` fire on play and stop, and
+The animator is part of the **Kostis's Flying Paths** family. With the *Kostis's Flying Paths* hub enabled (1.4.0 or later) it appears in the family launcher, its tools get guides and hover cards, its edits join the family's undo history, and the GM can let players play and draw their own animations ([Permissions](#permissions)); the other members build on it: *Kostis's Particle Effects* flies its orbs and missiles along animator templates and paints its effect walls along animator paths, and *Kostis's Auto-Patrol System* turns its generated patrol routes into animator animations. The animator works fine on its own as well. Hooks `kostis-actual-animator.started` and `kostis-actual-animator.stopped` fire on play and stop, and
 `kostis-actual-animator.editDone` ({animId, tool}) when an edit started with `KAA.draw` ends (the user leaves the
 animator's controls, presses the guide's *Done*, or changes scene).
 
