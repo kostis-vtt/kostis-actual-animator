@@ -1,6 +1,6 @@
 // Template gallery: built-in and user templates, one click to apply to tokens.
 
-import {LAYER_NAME, MODULE_ID} from "./const.js";
+import {LAYER_NAME, MODULE_ID, loc} from "./const.js";
 import {Editor} from "./editor.js";
 import {Store, aimTargets, needsTargets} from "./model.js";
 import {Playback, resolveTokens, tokenPivot} from "./playback.js";
@@ -78,7 +78,7 @@ export function placementPoint(tpl, tokens, scene=canvas.scene, targets) {
 }
 
 /**
- * Add the templates of a file to the saved templates (GM only), and say how it went.
+ * Add the templates of a file to the saved templates (the GM's, or with the hub a player's own), and say how it went.
  * @param {string} text   The file's content
  * @returns {Promise<{added: number, renamed: number, skipped: number}|null>}
  */
@@ -93,7 +93,7 @@ export async function importTemplateFile(text) {
   const result = await Store.importTemplates(data, {scene: canvas?.scene});
   if ( !result ) return null;
   if ( !result.added ) ui.notifications.warn("KAA.Warn.NoTemplatesInFile", {localize: true});
-  else ui.notifications.info(game.i18n.format("KAA.Info.TemplatesImported", result));
+  else ui.notifications.info(loc("KAA.Info.TemplatesImported", result));
   return result;
 }
 
@@ -115,7 +115,7 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
     id: "kaa-gallery",
     // Always dark, as the animator panel
     classes: ["kaa-panel", "kaa-gallery", "themed", "theme-dark"],
-    window: {title: "Animation templates", icon: "fa-solid fa-shapes", resizable: true},
+    window: {title: "KAA.Gallery.Title", icon: "fa-solid fa-shapes", resizable: true},
     position: {width: 940, height: 680},
     actions: {
       pickCategory: TemplateGallery.#onCategory,
@@ -176,7 +176,10 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
     // (Templates deleted since were chosen for nothing)
     for ( const id of this.#picked ) if ( !library.some(t => t.id === id) ) this.#picked.delete(id);
     const isGM = !!game.user.isGM;
+    const canAdd = Store.canAddTemplates();
     const mine = library.map(t => ({...t, mine: true}));
+    // Whose a saved template is (older ones have no owner: the GM's)
+    const ownerName = t => (t.owner ? (game.users.get(t.owner)?.name ?? loc("KAA.Gallery.SomeoneGone")) : loc("KAA.Gallery.TheGM"));
     const all = [...BUILTIN_TEMPLATES.map(t => ({...t, mine: false})), ...mine];
     const q = this.#search.trim().toLowerCase();
     const inCategory = t => (this.#category === "all") || (this.#category === "mine" ? t.mine : t.category === this.#category);
@@ -186,24 +189,26 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
       const loop = t.motion?.loop && (t.motion.loop !== "none");
       return {
         id: t.id, name: t.name, description: t.description || "", mine: t.mine, builtin: !t.mine,
-        // Only the GM changes saved templates (they are a world setting); anyone may copy one onto the scene
-        editable: t.mine && isGM, picked: this.#picked.has(t.id),
-        category: TEMPLATE_CATEGORIES[t.category]?.label ?? "My templates",
+        // The GM changes any saved template; players (with the hub, allowed to draw) their own. Anyone may copy one
+        // onto the scene
+        editable: t.mine && Store.canEditTemplate(t), picked: this.#picked.has(t.id),
+        owner: t.mine ? loc("KAA.Gallery.Owner", {name: ownerName(t)}) : null,
+        category: TEMPLATE_CATEGORIES[t.category]?.label ?? TEMPLATE_CATEGORIES.mine.label,
         svg: animationSVG(t, {width: 200, height: 120}),
         badges: [
           sym > 1 ? {icon: "fa-solid fa-snowflake", label: `×${sym}`} : null,
-          lifted ? {icon: "fa-solid fa-basketball", label: "height"} : null,
+          lifted ? {icon: "fa-solid fa-basketball", label: loc("KAA.Gallery.Badge.Height")} : null,
           loop ? {icon: "fa-solid fa-repeat", label: t.motion.loopCount ? `×${t.motion.loopCount}` : "∞"} : null,
-          t.motion?.anchor === "relative" ? {icon: "fa-solid fa-user", label: "on token"} : null,
-          t.motion?.anchor === "token" ? {icon: "fa-solid fa-link", label: "follows target"} : null,
-          (t.steps ?? []).some(s => s.shape?.type === "homing") ? {icon: "fa-solid fa-crosshairs", label: "homing"} : null
+          t.motion?.anchor === "relative" ? {icon: "fa-solid fa-user", label: loc("KAA.Gallery.Badge.OnToken")} : null,
+          t.motion?.anchor === "token" ? {icon: "fa-solid fa-link", label: loc("KAA.Gallery.Badge.Follows")} : null,
+          (t.steps ?? []).some(s => s.shape?.type === "homing") ? {icon: "fa-solid fa-crosshairs", label: loc("KAA.Gallery.Badge.Homing")} : null
         ].filter(Boolean),
         search: `${t.name} ${t.description ?? ""}`.toLowerCase(),
         hidden: !!q && !`${t.name} ${t.description ?? ""}`.toLowerCase().includes(q)
       };
     });
     const count = key => all.filter(t => (key === "all") || (key === "mine" ? t.mine : t.category === key)).length;
-    const categories = [{key: "all", label: "All templates", icon: "fa-solid fa-shapes"},
+    const categories = [{key: "all", label: loc("KAA.Gallery.AllTemplates"), icon: "fa-solid fa-shapes"},
       ...Object.entries(TEMPLATE_CATEGORIES).map(([key, c]) => ({key, ...c}))]
       .map(c => ({...c, count: count(c.key), active: c.key === this.#category}));
     const targets = this.#targets();
@@ -218,6 +223,7 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
       scene: !!canvas.scene,
       empty: !cards.length,
       isGM,
+      canAdd,
       saved: library.length,
       picked: this.#picked.size
     };
@@ -291,7 +297,7 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
     if ( !anim ) return;
     Editor.select(anim.id);
     await Playback.play(anim, tokens);
-    ui.notifications.info(game.i18n.format("KAA.Info.TemplateApplied", {name: tpl.name, count: tokens.length}));
+    ui.notifications.info(loc("KAA.Info.TemplateApplied", {name: tpl.name, count: tokens.length}));
   }
 
   /** Add the template to the scene for editing (at the selected token, or the centre of the view). */
@@ -301,12 +307,12 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   /**
-   * Edit a template: your own templates stay linked so changes can be saved back; built-in ones become an
-   * editable copy that can be saved as your own template.
+   * Edit a template: templates you may change stay linked so changes can be saved back; others (built-in ones,
+   * someone else's) become an editable copy that can be saved as your own template.
    */
   static async #onEdit(_event, target) {
     const tpl = this.#find(target.closest("[data-template-id]").dataset.templateId);
-    if ( tpl ) await this.#openInEditor(tpl, {link: !tpl.builtin && game.user.isGM});
+    if ( tpl ) await this.#openInEditor(tpl, {link: Store.canEditTemplate(tpl)});
   }
 
   /**
@@ -334,12 +340,12 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
     if ( !data.templates.length ) return ui.notifications.warn("KAA.Warn.NoTemplatesToExport", {localize: true});
     const name = data.templates.length === 1 ? (String(data.templates[0].name).slugify?.() || "template") : "templates";
     foundry.utils.saveDataToFile(JSON.stringify(data, null, 2), "application/json", `kaa-${name}.json`);
-    ui.notifications.info(game.i18n.format("KAA.Info.TemplatesExported", {count: data.templates.length}));
+    ui.notifications.info(loc("KAA.Info.TemplatesExported", {count: data.templates.length}));
   }
 
-  /** Add the templates of a file on this computer (GM only). */
+  /** Add the templates of a file on this computer (the GM; with the hub, players allowed to draw, as their own). */
   static async #onImport() {
-    if ( !game.user.isGM ) return ui.notifications.warn("KAA.Warn.TemplatesGMOnly", {localize: true});
+    if ( !Store.canAddTemplates() ) return ui.notifications.warn("KAA.Warn.TemplatesGMOnly", {localize: true});
     const file = await chooseFile(".json,application/json");
     if ( !file ) return;
     const result = await importTemplateFile(await file.text());
@@ -348,13 +354,13 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async #onDelete(_event, target) {
     const tpl = this.#find(target.closest("[data-template-id]").dataset.templateId);
-    if ( !tpl || !game.user.isGM ) return;
+    if ( !Store.canEditTemplate(tpl) ) return;
     const ok = await DialogV2.confirm({
-      window: {title: "Delete template"},
-      content: `<p>Delete the template <strong>${foundry.utils.escapeHTML(tpl.name)}</strong>?</p>`
+      window: {title: "KAA.Gallery.DeleteTitle"},
+      content: `<p>${loc("KAA.Gallery.DeleteText", {name: `<strong>${foundry.utils.escapeHTML(tpl.name)}</strong>`})}</p>`
     });
     if ( !ok ) return;
     await Store.deleteFromLibrary(tpl.id);
-    this.render();
+    if ( this.rendered ) this.render();
   }
 }

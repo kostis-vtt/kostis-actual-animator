@@ -1,5 +1,6 @@
 // SVG thumbnails of animations: the real traced paths, their symmetry copies and a side view of any height effect.
 
+import {loc} from "./const.js";
 import {animationCenter, firstGeometricStep, isGeometric, normalizeAnimation, symmetryCenterFor} from "./model.js";
 import {buildShape} from "./shapes.js";
 import {copyArc, homingCurve, stepEndpoints} from "./timeline.js";
@@ -32,7 +33,7 @@ export function animationSVG(data, {width=160, height=100, symmetry}={}) {
   const anim = normalizeAnimation(data);
   const steps = anim.steps.filter(s => s.enabled !== false);
   if ( !steps.length ) {
-    return `<svg class="kaa-thumb" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg"><text x="50%" y="55%" text-anchor="middle" fill="currentColor" opacity="0.4" font-size="11">empty</text></svg>`;
+    return `<svg class="kaa-thumb" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg"><text x="50%" y="55%" text-anchor="middle" fill="currentColor" opacity="0.4" font-size="11">${loc("KAA.Thumbs.Empty").replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)}</text></svg>`;
   }
   // Homing legs fly to stand-in targets placed to the right of the token (or of the token it follows)
   const S = data.unit === "grid" ? 1 : (globalThis.canvas?.dimensions?.size ?? 100);

@@ -1,9 +1,10 @@
 // Kostis's Actual Animator — entry point.
 
-import {FLAG_PLAYBACK, LAYER_NAME, MODULE_ID, OPT_KEY, RELAY_COPIES, RELAY_DELETE, RELAY_SAVE} from "./const.js";
+import {FLAG_PLAYBACK, LAYER_NAME, MODULE_ID, OPT_KEY, RELAY_COPIES, RELAY_DELETE, RELAY_SAVE, RELAY_TPL_DELETE, RELAY_TPL_IMPORT,
+  RELAY_TPL_SAVE, RELAY_TPL_UPDATE, loc} from "./const.js";
 import {KaaLayer} from "./layer.js";
 import {Runner} from "./runner.js";
-import {FLAG_COPY, Playback, resolveTokens, tokenPivot} from "./playback.js";
+import {FLAG_COPY, Playback, poseAt, resolveTokens, tokenPivot} from "./playback.js";
 import {Store, defaultStep, normalizeAnimation} from "./model.js";
 import {Editor} from "./editor.js";
 import {AnimatorPanel} from "./panel.js";
@@ -71,6 +72,19 @@ const API = {
     if ( typeof changes === "function" ) return changes(a);
     foundry.utils.mergeObject(a, changes);
   }, {...options, history: false}),
+  /**
+   * Where a playing token is now ({x, y, rotation}: its top-left corner), worked out from its playback the way every
+   * client draws it. For a token on a scene this client isn't showing, whose document stays where its walk began.
+   * @param {TokenDocument} doc
+   * @param {object} [pb]      Its playback (its flag, by default)
+   * @param {object} [anim]    The animation (the one it plays, by default)
+   * @returns {{x: number, y: number, rotation: number}|null}
+   */
+  poseAt: (doc, pb, anim) => {
+    pb ??= doc?.getFlag?.(MODULE_ID, FLAG_PLAYBACK);
+    anim ??= pb ? Store.get(pb.anim, doc.parent) : null;
+    return pb && anim ? poseAt(doc, pb, anim) : null;
+  },
   /**
    * The drawn path of an animation, step by step, as polylines in travel order (reversed steps and loop start
    * points included). For drawing effects along a path.
@@ -145,7 +159,7 @@ const API = {
     const tpl = (typeof nameOrId === "object") && nameOrId?.steps ? nameOrId
       : all.find(t => (t.id === nameOrId) || (t.name === nameOrId));
     if ( !tpl ) {
-      ui.notifications.warn(`Template "${nameOrId}" not found.`);
+      ui.notifications.warn(loc("KAA.Warn.TemplateNotFound", {name: nameOrId}));
       return null;
     }
     const docs = resolveTokens(tokens ?? selectedTokens(), scene);
@@ -163,10 +177,10 @@ const API = {
     const all = [...BUILTIN_TEMPLATES, ...Store.library()];
     const tpl = (typeof nameOrId === "object") && nameOrId?.steps ? nameOrId : all.find(t => (t.id === nameOrId) || (t.name === nameOrId));
     if ( !tpl ) {
-      ui.notifications.warn(`Template "${nameOrId}" not found.`);
+      ui.notifications.warn(loc("KAA.Warn.TemplateNotFound", {name: nameOrId}));
       return null;
     }
-    return openTemplateInEditor(tpl, resolveTokens(tokens, scene), {link: !tpl.builtin});
+    return openTemplateInEditor(tpl, resolveTokens(tokens, scene), {link: Store.canEditTemplate(tpl)});
   },
   /**
    * Make every point of an animation's drawn path a sharp corner (smooth 0) or a round curve (1, or anything between).
@@ -204,8 +218,8 @@ Hooks.once("kostisFlyingPaths.register", kfp => {
     // The panel is for the GM, and for players the GM allows to draw their own animations (Permissions)
     canOpen: () => mayEdit(),
     actions: [
-      {label: "Templates", icon: "fa-solid fa-shapes", visible: () => mayEdit(), run: () => API.openTemplates()},
-      {label: "Draw a path", icon: "fa-solid fa-pen-nib", visible: () => mayEdit(),
+      {get label() { return loc("KAA.Launcher.Templates"); }, icon: "fa-solid fa-shapes", visible: () => mayEdit(), run: () => API.openTemplates()},
+      {get label() { return loc("KAA.Launcher.DrawPath"); }, icon: "fa-solid fa-pen-nib", visible: () => mayEdit(),
         run: () => ui.controls.activate({control: LAYER_NAME, tool: "kaaPen"})}
     ]
   });
@@ -216,6 +230,11 @@ Hooks.once("kostisFlyingPaths.register", kfp => {
   // Players may not write scene flags: the GM saves and deletes their own animations for them, after checking them
   kfp.relay?.register?.(RELAY_SAVE, (payload, user) => Store.saveFor(payload, user));
   kfp.relay?.register?.(RELAY_DELETE, (payload, user) => Store.deleteFor(payload, user));
+  // Templates are a world setting: the GM saves, updates, imports and deletes a player's own templates for them
+  kfp.relay?.register?.(RELAY_TPL_SAVE, (payload, user) => Store.saveTemplateFor(payload, user));
+  kfp.relay?.register?.(RELAY_TPL_UPDATE, (payload, user) => Store.updateTemplateFor(payload, user));
+  kfp.relay?.register?.(RELAY_TPL_IMPORT, (payload, user) => Store.importTemplatesFor(payload, user));
+  kfp.relay?.register?.(RELAY_TPL_DELETE, (payload, user) => Store.deleteTemplateFor(payload, user));
 });
 
 // The GM changed what players may do: a player who may no longer draw puts the animator away
@@ -291,7 +310,12 @@ function registerSettings() {
     scope: "client", config: true, type: Boolean, default: false,
     onChange: () => canvas[LAYER_NAME]?.scheduleRefresh()
   });
-  game.settings.register(MODULE_ID, "library", {scope: "world", config: false, type: Object, default: {}});
+  // (Saved templates: a player's are written by the GM, so every client redraws the gallery when they change)
+  game.settings.register(MODULE_ID, "library", {scope: "world", config: false, type: Object, default: {},
+    onChange: () => {
+      if ( TemplateGallery.instance?.rendered ) TemplateGallery.instance.render();
+      if ( AnimatorPanel.instance?.rendered ) AnimatorPanel.instance.render();
+    }});
   game.settings.register(MODULE_ID, "editor", {scope: "client", config: false, type: Object, default: {}});
 }
 

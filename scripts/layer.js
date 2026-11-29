@@ -1,6 +1,6 @@
 // The animator canvas layer: drawing tools, on-canvas editing handles, path rendering and the preview ghost.
 
-import {FLAG_PLAYBACK, LAYER_NAME, MODULE_ID, MODULE_TITLE, TOOLS} from "./const.js";
+import {FLAG_PLAYBACK, LAYER_NAME, MODULE_ID, MODULE_TITLE, TOOLS, loc} from "./const.js";
 import {Editor} from "./editor.js";
 import {Store, aimTargets, animationCenter, defaultStep, facingFor, firstGeometricStep, isGeometric, symmetryCenterFor} from "./model.js";
 import {buildShape, makeNode, nodeHandles, pathCurves, translateShape} from "./shapes.js";
@@ -48,17 +48,17 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
       if ( toolclip ) tools[name].toolclip = toolclip;
     }
     tools.kaaSnap = {
-      name: "kaaSnap", order: order++, title: "Snap new points to the grid (hold Ctrl to invert while drawing)",
+      name: "kaaSnap", order: order++, title: loc("KAA.Tools.Snap"),
       icon: "fa-solid fa-border-all", toggle: true, active: Editor.opts.snap,
       onChange: (_event, active) => Editor.setOpt("snap", active)
     };
     tools.kaaShowAll = {
-      name: "kaaShowAll", order: order++, title: "Show the paths of every animation on this scene",
+      name: "kaaShowAll", order: order++, title: loc("KAA.Tools.ShowAll"),
       icon: "fa-solid fa-layer-group", toggle: true, active: Editor.opts.showAll,
       onChange: (_event, active) => Editor.setOpt("showAll", active)
     };
     tools.kaaPanel = {
-      name: "kaaPanel", order: order++, title: "Open the animator control panel",
+      name: "kaaPanel", order: order++, title: loc("KAA.Tools.Panel"),
       icon: "fa-solid fa-sliders", button: true,
       onChange: () => game.modules.get(MODULE_ID).api.openPanel()
     };
@@ -596,7 +596,7 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
       g.lineTo(from.x + (18 * s), from.y);
       g.moveTo(from.x, from.y - (18 * s));
       g.lineTo(from.x, from.y + (18 * s));
-      if ( selected ) this.#label(`${num}: target a token to preview`, from.x, from.y - (26 * s), anim.color);
+      if ( selected ) this.#label(loc("KAA.Layer.TargetToPreview", {num}), from.x, from.y - (26 * s), anim.color);
       return cursor;
     }
     const lut = homingCurve(from, to, step.shape.arc);
@@ -619,8 +619,9 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
     g.endFill();
     if ( selected ) {
       const mid = lut.pointAt(L / 2);
-      const label = {target: `target ${step.shape.index + 1}`, home: "home", anchor: "anchor", token: "token"}[step.shape.to];
-      this.#label(`${num} → ${label}`, mid.x, mid.y - (14 * s), anim.color);
+      const label = {target: loc("KAA.Layer.LegTarget", {index: step.shape.index + 1}), home: loc("KAA.Layer.LegHome"),
+        anchor: loc("KAA.Layer.LegAnchor"), token: loc("KAA.Layer.LegToken")}[step.shape.to];
+      this.#label(loc("KAA.Layer.LegTo", {num, label}), mid.x, mid.y - (14 * s), anim.color);
     }
     return end;
   }

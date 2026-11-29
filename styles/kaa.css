@@ -765,6 +765,7 @@
 .kaa-gallery .kaa-tpl-body header { display: flex; align-items: center; gap: 6px; }
 .kaa-gallery .kaa-tpl-body header strong { flex: 1; font-size: 13px; }
 .kaa-gallery .kaa-tpl-body p { margin: 4px 0 6px; color: var(--kaa-muted); font-size: 11.5px; line-height: 1.4; }
+.kaa-gallery .kaa-tpl-body p.kaa-tpl-owner { margin: 2px 0 0; font-size: 10.5px; }
 .kaa-gallery .kaa-badges { display: flex; flex-wrap: wrap; gap: 4px; }
 .kaa-gallery .kaa-badge { padding: 1px 7px; border-radius: 999px; background: var(--kaa-bg-3); color: var(--kaa-accent-2); font-size: 10px; }
 .kaa-gallery .kaa-card-tpl footer { display: flex; gap: 6px; padding: 8px 10px 10px; }

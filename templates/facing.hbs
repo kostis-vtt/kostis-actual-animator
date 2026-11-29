@@ -13,37 +13,37 @@
   {{#if isTarget}}
   <div class="kaa-target">
     <div class="kaa-grid">
-      <label>Look at the
+      <label>{{localize "KAA.Facing.LookAt"}}
         <select name="{{prefix}}.target.rule" data-dtype="String">
           {{#each target.rules}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
         </select>
       </label>
-      <label>among
+      <label>{{localize "KAA.Facing.Among"}}
         <select name="{{prefix}}.target.group" data-dtype="String">
           {{#each target.groups}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
         </select>
       </label>
-      <label data-tooltip="Only consider tokens within this many squares. 0 = no limit.">Within (squares, 0 = any) <input type="number" name="{{prefix}}.target.range" min="0" step="0.5" value="{{target.range}}" data-dtype="Number"></label>
+      <label data-tooltip="{{localize "KAA.Facing.RangeHint"}}">{{localize "KAA.Facing.Range"}} <input type="number" name="{{prefix}}.target.range" min="0" step="0.5" value="{{target.range}}" data-dtype="Number"></label>
     </div>
     {{#if target.isCustom}}
     <div class="kaa-field-row">
-      <span class="kaa-label">Group</span>
+      <span class="kaa-label">{{localize "KAA.Facing.Group"}}</span>
       <span class="kaa-code">{{target.customLabel}}</span>
       {{#if (eq @root.picking "targetGroup")}}
-      <button type="button" class="kaa-btn kaa-primary" data-action="pick" data-pick="targetGroup" data-scope="{{prefix}}" data-tooltip="Stop picking tokens on the map"><i class="fa-solid fa-check" inert></i> Done picking</button>
+      <button type="button" class="kaa-btn kaa-primary" data-action="pick" data-pick="targetGroup" data-scope="{{prefix}}" data-tooltip="{{localize "KAA.Editor.StopPickingHint"}}"><i class="fa-solid fa-check" inert></i> {{localize "KAA.Editor.DonePicking"}}</button>
       {{else}}
-      <button type="button" class="kaa-btn" data-action="pick" data-pick="targetGroup" data-scope="{{prefix}}" data-tooltip="Click tokens on the map to add or remove them, then press Done picking"><i class="fa-solid fa-hand-pointer" inert></i> Click tokens to add / remove</button>
+      <button type="button" class="kaa-btn" data-action="pick" data-pick="targetGroup" data-scope="{{prefix}}" data-tooltip="{{localize "KAA.Editor.ClickTokensHint"}}"><i class="fa-solid fa-hand-pointer" inert></i> {{localize "KAA.Facing.AddRemove"}}</button>
       {{/if}}
     </div>
     {{/if}}
-    {{#if target.usesHealth}}<p class="kaa-hint"><i class="fa-solid fa-heart-pulse" inert></i> Wounds are read from each token's first resource bar (hit points in most systems).</p>{{/if}}
-    <p class="kaa-hint">Hidden tokens and the animation's own symmetry copies are never targeted.</p>
+    {{#if target.usesHealth}}<p class="kaa-hint"><i class="fa-solid fa-heart-pulse" inert></i> {{localize "KAA.Facing.HealthHint"}}</p>{{/if}}
+    <p class="kaa-hint">{{localize "KAA.Facing.NeverTargeted"}}</p>
   </div>
   {{/if}}
 
   {{#if usesArt}}
   <div class="kaa-field-row">
-    <span class="kaa-label">Token art faces</span>
+    <span class="kaa-label">{{localize "KAA.Facing.ArtFaces"}}</span>
     <div class="kaa-seg">
       {{#each arts}}
       <label class="kaa-seg-btn {{#if active}}active{{/if}}" data-tooltip="{{label}}">
@@ -52,13 +52,13 @@
       </label>
       {{/each}}
     </div>
-    <label class="kaa-check"><input type="checkbox" name="{{prefix}}.reverse" {{checked reverse}}> Face the opposite way</label>
+    <label class="kaa-check"><input type="checkbox" name="{{prefix}}.reverse" {{checked reverse}}> {{localize "KAA.Facing.Opposite"}}</label>
   </div>
   {{/if}}
 
   {{#if isPath}}
   <div class="kaa-range">
-    <label data-tooltip="Look-ahead distance in pixels. 0 = exact tangent (instant turns at sharp corners); higher values round off corners smoothly.">Turn smoothing</label>
+    <label data-tooltip="{{localize "KAA.Facing.SmoothingHint"}}">{{localize "KAA.Facing.Smoothing"}}</label>
     <input type="range" name="{{prefix}}.smoothing" min="0" max="400" step="1" value="{{smoothing}}" data-dtype="Number" data-suffix=" px">
     <span class="kaa-range-value">{{smoothing}} px</span>
   </div>
@@ -66,7 +66,7 @@
 
   {{#if usesTurnRate}}
   <div class="kaa-range">
-    <label data-tooltip="Maximum turning speed. 0 = turn instantly. Lower values make heads swing smoothly towards new targets.">Max turn speed</label>
+    <label data-tooltip="{{localize "KAA.Facing.TurnRateHint"}}">{{localize "KAA.Facing.TurnRate"}}</label>
     <input type="range" name="{{prefix}}.turnRate" min="0" max="720" step="10" value="{{turnRate}}" data-dtype="Number" data-suffix=" °/s">
     <span class="kaa-range-value">{{turnRate}} °/s</span>
   </div>
@@ -74,16 +74,16 @@
 
   {{#if isSpin}}
   <div class="kaa-range">
-    <label>Spin speed</label>
+    <label>{{localize "KAA.Facing.SpinSpeed"}}</label>
     <input type="range" name="{{prefix}}.spinSpeed" min="-1080" max="1080" step="5" value="{{spinSpeed}}" data-dtype="Number" data-suffix=" °/s">
     <span class="kaa-range-value">{{spinSpeed}} °/s</span>
   </div>
-  <p class="kaa-hint">Negative values spin counter-clockwise.</p>
+  <p class="kaa-hint">{{localize "KAA.Facing.SpinHint"}}</p>
   {{/if}}
 
   {{#if isFixed}}
   <div class="kaa-range">
-    <label>Angle</label>
+    <label>{{localize "KAA.Facing.Angle"}}</label>
     <input type="range" name="{{prefix}}.angle" min="0" max="359" step="1" value="{{angle}}" data-dtype="Number" data-suffix="°">
     <span class="kaa-range-value">{{angle}}°</span>
   </div>
@@ -91,40 +91,40 @@
 
   {{#if isPoint}}
   <div class="kaa-field-row">
-    <span class="kaa-label">Target point</span>
+    <span class="kaa-label">{{localize "KAA.Facing.TargetPoint"}}</span>
     <code class="kaa-code">{{pointLabel}}</code>
-    <button type="button" class="kaa-btn" data-action="pick" data-pick="facePoint" data-scope="{{prefix}}"><i class="fa-solid fa-crosshairs" inert></i> Pick on map</button>
+    <button type="button" class="kaa-btn" data-action="pick" data-pick="facePoint" data-scope="{{prefix}}"><i class="fa-solid fa-crosshairs" inert></i> {{localize "KAA.Editor.PickOnMap"}}</button>
   </div>
   {{/if}}
 
   {{#if isToken}}
   <div class="kaa-field-row">
-    <span class="kaa-label">Target token</span>
+    <span class="kaa-label">{{localize "KAA.Facing.TargetToken"}}</span>
     <select name="{{prefix}}.tokenId" data-dtype="String">
-      <option value="">— choose —</option>
+      <option value="">{{localize "KAA.Panel.Choose"}}</option>
       {{#each tokenOptions}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
     </select>
-    <button type="button" class="kaa-btn" data-action="pick" data-pick="faceToken" data-scope="{{prefix}}"><i class="fa-solid fa-crosshairs" inert></i> Pick on map</button>
+    <button type="button" class="kaa-btn" data-action="pick" data-pick="faceToken" data-scope="{{prefix}}"><i class="fa-solid fa-crosshairs" inert></i> {{localize "KAA.Editor.PickOnMap"}}</button>
   </div>
   {{/if}}
 
   {{#unless (eq mode "keep")}}
   <div class="kaa-range">
-    <label data-tooltip="Added to the computed rotation">Angle offset</label>
+    <label data-tooltip="{{localize "KAA.Facing.OffsetHint"}}">{{localize "KAA.Facing.Offset"}}</label>
     <input type="range" name="{{prefix}}.offset" min="-180" max="180" step="1" value="{{offset}}" data-dtype="Number" data-suffix="°">
     <span class="kaa-range-value">{{offset}}°</span>
   </div>
   {{/unless}}
 
   <details class="kaa-details" {{#if swayAmp}}open{{/if}}>
-    <summary><i class="fa-solid fa-wave-square" inert></i> Sway (adds a gentle side-to-side wobble)</summary>
+    <summary><i class="fa-solid fa-wave-square" inert></i> {{localize "KAA.Facing.Sway"}}</summary>
     <div class="kaa-range">
-      <label>Amplitude</label>
+      <label>{{localize "KAA.Facing.Amplitude"}}</label>
       <input type="range" name="{{prefix}}.swayAmp" min="0" max="90" step="1" value="{{swayAmp}}" data-dtype="Number" data-suffix="°">
       <span class="kaa-range-value">{{swayAmp}}°</span>
     </div>
     <div class="kaa-range">
-      <label>Frequency</label>
+      <label>{{localize "KAA.Facing.Frequency"}}</label>
       <input type="range" name="{{prefix}}.swayFreq" min="0.05" max="5" step="0.05" value="{{swayFreq}}" data-dtype="Number" data-suffix=" Hz">
       <span class="kaa-range-value">{{swayFreq}} Hz</span>
     </div>

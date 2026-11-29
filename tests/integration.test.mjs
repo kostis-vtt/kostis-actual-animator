@@ -13,6 +13,30 @@ let fails = 0;
 const ok = (c, m) => { if ( !c ) { fails++; console.log("FAIL:", m); } else console.log("ok  :", m); };
 const near = (a, b, t) => Math.abs(a - b) <= t;
 
+/* ---------------- The real English (lang/en.json), as Foundry's game.i18n ---------------- */
+const LANG = JSON.parse(readFileSync(ROOT + "lang/en.json", "utf8"));
+/** game.i18n.localize / format: the text of a key in lang/en.json (the key itself if there is none), {placeholders} filled. */
+function LOC(key, data) {
+  const t = String(key).split(".").reduce((o, p) => o?.[p], LANG);
+  const text = typeof t === "string" ? t : key;
+  return data ? text.replace(/{[^}]+}/g, m => data[m.slice(1, -1)]) : text;
+}
+
+/**
+ * Does a text (a message, or rendered HTML) say what a lang/en.json key says? Its {values} may be anything; the HTML
+ * may have it escaped by Handlebars. A message given as the key itself (Foundry localizes `{localize: true}` ones) counts.
+ */
+function says(text, key) {
+  text = String(text ?? "");
+  if ( text === key ) return true;
+  const esc = v => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = t => new RegExp(t.split(/{[^}]+}/).map(esc).join("[\\s\\S]*?"));
+  const words = LOC(key);
+  return pattern(words).test(text) || pattern(Handlebars.escapeExpression(words)).test(text);
+}
+/** Was a key's message among those shown? */
+const heard = (list, key) => list.some(m => says(m, key));
+
 /* ---------------- Operators & utils ---------------- */
 class DataFieldOperator {}
 class ForcedDeletion extends DataFieldOperator {}
@@ -313,7 +337,7 @@ globalThis.game = {
   modules: {get: id => (id === MOD ? moduleObj : null)},
   time: {get serverTime() { return NOW; }},
   scenes: Object.assign([scene], {get: id => (id === scene.id ? scene : undefined)}),
-  i18n: {format: (k, d) => `${k} ${JSON.stringify(d)}`, localize: k => k},
+  i18n: {format: LOC, localize: LOC, has: k => typeof k.split(".").reduce((o, p) => o?.[p], LANG) === "string"},
   activeTool: "kaaEdit"
 };
 globalThis.ui = {notifications: {warn: m => console.log("  [warn]", m), info: () => {}, error: m => console.log("  [error]", m)}, controls: null};
@@ -1695,7 +1719,7 @@ if ( process.env.KAA_PREVIEW ) {
   const refused = await Playback.play(lap.id, [someToken]);
   game.user = me;
   ui.notifications.warn = realWarn;
-  ok(refused.length === 0 && warned.includes("KAA.Warn.NotAllowed") && !someToken.getFlag(MOD, "playback"), "a player who isn't allowed can't play it");
+  ok(refused.length === 0 && heard(warned, "KAA.Warn.NotAllowed") && !someToken.getFlag(MOD, "playback"), "a player who isn't allowed can't play it");
   await Store.delete(lap.id);
 }
 
@@ -1729,7 +1753,7 @@ if ( process.env.KAA_PREVIEW ) {
   ui.notifications.info = m => infos.push(m);
   layer._onClickLeft(ev(4000, 4000));
   await flush();
-  ok(infos.includes("KAA.Pick.NoToken") && (Editor.picking?.mode === "faceToken") && !app.rendered, "clicking empty map during a token pick says there is no token there");
+  ok(heard(infos, "KAA.Pick.NoToken") && (Editor.picking?.mode === "faceToken") && !app.rendered, "clicking empty map during a token pick says there is no token there");
   layer._onClickLeft(ev(t2.x + 50, t2.y + 50));
   await flush();
   await flush();
@@ -1920,13 +1944,16 @@ if ( process.env.KAA_PREVIEW ) {
   layer.activate();
   ok(guide.current?.name === "kaaEdit" && guide.current.control === "kaaPaths", "the hub's guide shows the animator tool in use (in the animator's own controls)");
   // Every key a tool explains has a button or a checkbox: the mouse alone will do
+  // (the guide shows the real English: compare with lang/en.json)
+  const isT = (label, ...keys) => keys.some(k => label === LOC(`KAA.Guide.${k}`));
+  const howKey = text => `How.${Object.keys(LANG.KAA.Guide.How).find(id => LANG.KAA.Guide.How[id] === text)}`;
   const mouse = {
-    "How.Shift": h => h.options.some(o => /Sticky\.(steady|circle|square|half)$/.test(o.label)),
-    "How.Alt": h => h.options.some(o => /Sticky\.(whole|apart|centre)$/.test(o.label)),
-    "How.Ctrl": h => h.options.some(o => /Guide\.Snap$/.test(o.label)),
-    "How.Enter": h => h.actions.some(a => /Guide\.Finish$/.test(a.label)),
-    "How.Esc": h => h.actions.some(a => /Guide\.(Discard|Deselect)$/.test(a.label)),
-    "How.Delete": h => h.actions.some(a => /Guide\.Delete(Step|Point)$/.test(a.label))
+    "How.Shift": h => h.options.some(o => isT(o.label, "Sticky.steady", "Sticky.circle", "Sticky.square", "Sticky.half")),
+    "How.Alt": h => h.options.some(o => isT(o.label, "Sticky.whole", "Sticky.apart", "Sticky.centre")),
+    "How.Ctrl": h => h.options.some(o => isT(o.label, "Snap")),
+    "How.Enter": h => h.actions.some(a => isT(a.label, "Finish")),
+    "How.Esc": h => h.actions.some(a => isT(a.label, "Discard", "Deselect")),
+    "How.Delete": h => h.actions.some(a => isT(a.label, "DeleteStep", "DeletePoint"))
   };
   const sel = Store.all().find(a => a.steps.length);
   const missing = [];
@@ -1936,14 +1963,14 @@ if ( process.env.KAA_PREVIEW ) {
     if ( guide.current?.name !== name ) { missing.push(`${name}: no guide`); continue; }
     Editor.select(sel.id, name === "kaaEdit" ? sel.steps[0].id : null);
     const h = guide.current.help();
-    const how = h.lines.map(l => l.how);
+    const how = h.lines.map(l => howKey(l.how));
     if ( !how.some(k => /How\.(Click|Drag)/.test(k)) || !h.intro ) missing.push(`${name}: no click or drag`);
     for ( const [key, test] of Object.entries(mouse) ) if ( how.some(k => k.endsWith(key)) && !test(h) ) missing.push(`${name}: ${key}`);
-    if ( !h.actions.some(a => /Guide\.Undo$/.test(a.label)) ) missing.push(`${name}: undo`);
+    if ( !h.actions.some(a => isT(a.label, "Undo")) ) missing.push(`${name}: undo`);
   }
   ok(!missing.length, `every click, drag and key of every tool is explained, with buttons for what keys do${missing.length ? ": " + missing.join(", ") : ""}`);
   const edit = (game.activeTool = "kaaEdit", layer._onToolChanged("kaaEdit"), guide.current.help());
-  ok(["DoubleClickPoint", "DoubleClickLine", "RightClickPoint", "RightClickHandle", "RightClickBend", "DragBend", "DragStart"].every(k => edit.lines.some(l => l.how.endsWith(k))),
+  ok(["DoubleClickPoint", "DoubleClickLine", "RightClickPoint", "RightClickHandle", "RightClickBend", "DragBend", "DragStart"].every(k => edit.lines.some(l => howKey(l.how).endsWith(k))),
     "the edit tool explains double-clicks, right-clicks and its handles");
   // The pen's guide follows the path being drawn, and its buttons do what the keys do
   Editor.select(null);
@@ -1960,17 +1987,17 @@ if ( process.env.KAA_PREVIEW ) {
   layer._onClickLeft(ev(5300, 5300));
   let pen = guide.current.help();
   ok(guide.refreshes > r0 && /Drawing/.test(pen.status) && !pen.actions.find(a => /Finish$/.test(a.label)).disabled, "the pen's guide follows the path being drawn");
-  await pen.actions.find(a => /Guide\.Back$/.test(a.label)).run();
+  await pen.actions.find(a => isT(a.label, "Back")).run();
   pen = guide.current.help();
-  ok(/"count":2/.test(pen.status), "Take back removes the last point (as a right-click does)");
+  ok(pen.status === LOC("KAA.Guide.Drawing", {count: 2}), "Take back removes the last point (as a right-click does)");
   const before = Store.all().length;
-  await pen.actions.find(a => /Guide\.Finish$/.test(a.label)).run();
+  await pen.actions.find(a => isT(a.label, "Finish")).run();
   await flush();
   ok(Store.all().length === before + 1 && Store.get(Editor.animId)?.steps[0].shape.nodes.length === 2, "Finish ends the path (as Enter does)");
   // Held keys from the guide: a square without Shift
   game.activeTool = "kaaRect";
   layer._onToolChanged("kaaRect");
-  guide.current.help().options.find(o => /Sticky\.square$/.test(o.label)).onChange(true);
+  guide.current.help().options.find(o => isT(o.label, "Sticky.square")).onChange(true);
   layer._onDragLeftStart(ev(0, 6000));
   layer._onDragLeftMove({interactionData: {origin: {x: 0, y: 6000}, destination: {x: 300, y: 6100}}});
   await layer._onDragLeftDrop(ev(300, 6100));
@@ -1978,7 +2005,7 @@ if ( process.env.KAA_PREVIEW ) {
   const sq = Store.get(Editor.animId).steps.at(-1).shape;
   ok(sq.type === "rect" && sq.w === sq.h, "a guide checkbox stands in for Shift (a square without holding a key)");
   layer._onToolChanged("kaaRect");
-  ok(!guide.current.help().options.find(o => /Sticky\.square$/.test(o.label)).checked, "(and lets go when the tool changes)");
+  ok(!guide.current.help().options.find(o => isT(o.label, "Sticky.square")).checked, "(and lets go when the tool changes)");
   guide.current.done();
   ok(activated?.control === "tokens" && activated?.tool === "select", "the guide's Done button puts the animator tools away");
   layer.deactivate();
@@ -1989,7 +2016,7 @@ if ( process.env.KAA_PREVIEW ) {
   const fam = await Store.create({name: "Family", steps: [defaultStep({type: "point", x: 0, y: 0})]});
   await Store.mutate(fam.id, a => { a.motion.speed = 5; });
   await Store.mutate(fam.id, a => { a.motion.speed = 6; });
-  ok(steps.length === 2 && /KAA\.History\.Edit/.test(steps[1].label), "edits made in the animator are steps of the family's history");
+  ok(steps.length === 2 && says(steps[1].label, "KAA.History.Edit"), "edits made in the animator are steps of the family's history");
   await Store.undo(fam.id);
   ok(Store.get(fam.id).motion.speed === 5, "(the panel's Undo took back the last edit)");
   await history.undo();
@@ -2024,7 +2051,7 @@ if ( process.env.KAA_PREVIEW ) {
   Editor.select(victim.id);
   foundry.applications.api.DialogV2.confirm = async () => true;
   await AnimatorPanel.DEFAULT_OPTIONS.actions.deleteAnim.call(panel, {}, {dataset: {}});
-  ok(!Store.get(victim.id) && /KAA\.History\.Delete/.test(steps.at(-1)?.label ?? ""), "deleting an animation in the panel is a family step");
+  ok(!Store.get(victim.id) && says(steps.at(-1)?.label ?? "", "KAA.History.Delete"), "deleting an animation in the panel is a family step");
   await history.undo();
   ok(Store.get(victim.id)?.name === "Victim", "which brings it back");
   await Store.delete(victim.id);
@@ -2245,7 +2272,7 @@ if ( process.env.KAA_PREVIEW ) {
     const gctx = await g2._prepareContext({});
     me.isGM = true;
     const gtpl = Handlebars.compile(readFileSync(tplDir + "gallery.hbs", "utf8"));
-    ok(!gctx.canEdit && /kaa-gallery-locked/.test(gtpl(gctx)) && /KAA\.Gallery\.Locked/.test(gtpl(gctx)), "for someone who can't change the scene, the gallery says why Apply is greyed out");
+    ok(!gctx.canEdit && /kaa-gallery-locked/.test(gtpl(gctx)) && says(gtpl(gctx), "KAA.Gallery.Locked"), "for someone who can't change the scene, the gallery says why Apply is greyed out");
     await g2.close();
     remembered = [];
     for ( const a of Store.all().filter(x => x.name === simple.name) ) await KAA.deleteAnimation(a.id);
@@ -2267,7 +2294,7 @@ if ( process.env.KAA_PREVIEW ) {
     game.user = me;
     await flush();
     const copies = scene.tokens.contents.filter(t => t.getFlag(MOD, "copy")?.source === "T1");
-    ok((copies.length === 2) && relayCalls.some(c => c.from === player) && !warned.includes("KAA.Warn.NoCopies"),
+    ok((copies.length === 2) && relayCalls.some(c => c.from === player) && !heard(warned, "KAA.Warn.NoCopies"),
       `a player who may not create tokens gets their symmetry copies from the GM, through the hub (${copies.length} copies)`);
     await Playback.stop(["T1"]);
     await flush();
@@ -2276,7 +2303,7 @@ if ( process.env.KAA_PREVIEW ) {
     await Playback.play(kaleido.id, ["T1"]);
     game.user = me;
     await flush();
-    ok(warned.includes("KAA.Warn.NoCopies"), "without the hub they are told the copies need permission to create tokens");
+    ok(heard(warned, "KAA.Warn.NoCopies"), "without the hub they are told the copies need permission to create tokens");
     hubOn(true);
     await Playback.stop(["T1"]);
     await flush();
@@ -2304,7 +2331,7 @@ if ( process.env.KAA_PREVIEW ) {
   const {KaaLayer} = await imp("layer.js");
   const {TemplateGallery, importTemplateFile} = await imp("gallery.js");
   const {BUILTIN_TEMPLATES} = await imp("templates.js");
-  const {PLAYER_LIMITS, RELAY_SAVE, RELAY_DELETE} = await imp("const.js");
+  const {PLAYER_LIMITS, RELAY_SAVE, RELAY_DELETE, RELAY_TPL_SAVE, RELAY_TPL_UPDATE, RELAY_TPL_IMPORT, RELAY_TPL_DELETE} = await imp("const.js");
   const {canPlay, needsTargets} = await imp("model.js");
   const {mayEdit, mayPlay} = await imp("family.js");
   const {DRAG_ANIMATION, animationDragData, templateDragData} = await imp("hotbar.js");
@@ -2438,7 +2465,7 @@ if ( process.env.KAA_PREVIEW ) {
   {
     warned.length = 0;
     await as(player, async () => {
-      ok(!mayEdit() && (AnimatorPanel.open() === null) && warned.includes("KAA.Warn.NoEditPermission"), "a player who may not draw can't open the panel (and is told who decides)");
+      ok(!mayEdit() && (AnimatorPanel.open() === null) && heard(warned, "KAA.Warn.NoEditPermission"), "a player who may not draw can't open the panel (and is told who decides)");
       ok(KaaLayer.prepareSceneControls().visible === false && !submodule.canOpen() && !submodule.actions.some(x => x.visible()),
         "nor sees the animator's controls, or its launcher buttons");
     });
@@ -2450,7 +2477,7 @@ if ( process.env.KAA_PREVIEW ) {
     hubOn(false);
     warned.length = 0;
     await as(player, async () => {
-      ok(!mayEdit() && (AnimatorPanel.open() === null) && warned.includes("KAA.Warn.GMOnly") && !KaaLayer.prepareSceneControls().visible,
+      ok(!mayEdit() && (AnimatorPanel.open() === null) && heard(warned, "KAA.Warn.GMOnly") && !KaaLayer.prepareSceneControls().visible,
         "without the hub, the panel and the controls stay the GM's");
     });
     hubOn(true);
@@ -2474,7 +2501,7 @@ if ( process.env.KAA_PREVIEW ) {
       const p = new AnimatorPanel();
       const ctx = await p._prepareContext({});
       const rows = ctx.groups.flatMap(g => g.rows);
-      ok(!ctx.isGM && rows.length === 1 && rows[0].id === mine.id && ctx.groups[0].label === "KAA.Panel.Mine" && ctx.canEdit,
+      ok(!ctx.isGM && rows.length === 1 && rows[0].id === mine.id && ctx.groups[0].label === LOC("KAA.Panel.Mine") && ctx.canEdit,
         "the panel lists them as My animations");
       Editor.select(gmAnim.id);
       ok(Editor.animId === null, "and won't select someone else's");
@@ -2482,8 +2509,8 @@ if ( process.env.KAA_PREVIEW ) {
       await AnimatorPanel.DEFAULT_OPTIONS.actions.switchTab.call(p, {}, {dataset: {tab: "tokens"}});
       const c2 = await p._prepareContext({});
       const html = Object.values(tpls).map(t => t(c2)).join("\n");
-      ok(!/name="access\.mode"/.test(html) && /KAA\.Panel\.AccessByGM/.test(html) && !/data-action="saveTemplate"/.test(html)
-        && c2.anim.symmetry.max === PLAYER_LIMITS.symmetry, "players don't set who else may play it, nor save templates; the copies slider stops at their limit");
+      ok(!/name="access\.mode"/.test(html) && says(html, "KAA.Panel.AccessByGM") && /data-action="saveTemplate"/.test(html)
+        && c2.anim.symmetry.max === PLAYER_LIMITS.symmetry, "players don't set who else may play it (they may save it as a template); the copies slider stops at their limit");
       p.close?.();
     });
     // Changing it, its Undo and the family's history (through the GM)
@@ -2498,11 +2525,11 @@ if ( process.env.KAA_PREVIEW ) {
     queries.length = 0;
     warned.length = 0;
     const tried = await as(player, () => Store.mutate(gmAnim.id, a => { a.name = "Mine now"; }));
-    ok(!tried && !queries.length && warned.includes("KAA.Warn.NoPermission") && Store.get(gmAnim.id).name === "GM only",
+    ok(!tried && !queries.length && heard(warned, "KAA.Warn.NoPermission") && Store.get(gmAnim.id).name === "GM only",
       "a player can't change someone else's animation");
     const forged = await relayAsk(RELAY_SAVE, {sceneId: scene.id, anim: {...Store.get(gmAnim.id), name: "Hacked", owner: "p1"}});
     const forgedDel = await relayAsk(RELAY_DELETE, {sceneId: scene.id, id: gmAnim.id});
-    ok(!forged.ok && /NotYours/.test(forged.e) && !forgedDel.ok && Store.get(gmAnim.id)?.name === "GM only",
+    ok(!forged.ok && says(forged.e, "KAA.Error.NotYours") && !forgedDel.ok && Store.get(gmAnim.id)?.name === "GM only",
       "the GM refuses a forged request to change or delete someone else's");
     // (One saved by an older version: no owner)
     await scene.update({flags: {[MOD]: {animations: {legacy01: {id: "legacy01", name: "Old", steps: [{shape: {type: "point", x: 0, y: 0}}]}}}}});
@@ -2519,8 +2546,8 @@ if ( process.env.KAA_PREVIEW ) {
     const junk = await Promise.all([{id: "x4", steps: [{shape: {type: "nope"}}]}, {id: "../x", steps: []}, "anim", {id: "x5", steps: [null]}, {id: "x6"}]
       .map(anim => relayAsk(RELAY_SAVE, {sceneId: scene.id, anim})));
     const noScene = await relayAsk(RELAY_SAVE, {sceneId: "nope", anim: {id: "x7", steps: [point]}});
-    ok(!tooLong.ok && /TooManySteps/.test(tooLong.e) && !tooPointy.ok && /TooManyNodes/.test(tooPointy.e) && !tooBig.ok && /TooBig/.test(tooBig.e)
-      && junk.every(r => !r.ok && /BadRequest/.test(r.e)) && !noScene.ok && /NoScene/.test(noScene.e)
+    ok(!tooLong.ok && says(tooLong.e, "KAA.Error.TooManySteps") && !tooPointy.ok && says(tooPointy.e, "KAA.Error.TooManyNodes") && !tooBig.ok && says(tooBig.e, "KAA.Error.TooBig")
+      && junk.every(r => !r.ok && says(r.e, "KAA.Error.BadRequest")) && !noScene.ok && says(noScene.e, "KAA.Error.NoScene")
       && !["x1", "x2", "x3", "x4", "x5", "x6", "x7"].some(id => Store.get(id)),
       "the GM refuses too many steps or points, anything too big, and anything it can't read");
     const huge = await relayAsk(RELAY_SAVE, {sceneId: scene.id, anim: {id: "x8", owner: "p2", access: {mode: "owners"}, tokens: ["P1", "N1"],
@@ -2542,7 +2569,7 @@ if ( process.env.KAA_PREVIEW ) {
     ok(Store.get(mine.id)?.owner === "p1", "Ctrl+Z brings it back, still theirs");
     warned.length = 0;
     await as(player, () => Store.delete(gmAnim.id));
-    ok(!!Store.get(gmAnim.id) && warned.includes("KAA.Warn.NoPermission"), "a player can't delete someone else's");
+    ok(!!Store.get(gmAnim.id) && heard(warned, "KAA.Warn.NoPermission"), "a player can't delete someone else's");
     // The GM isn't there
     errors.length = 0;
     game.users.activeGM = null;
@@ -2552,7 +2579,7 @@ if ( process.env.KAA_PREVIEW ) {
     const lost = await as(player, () => Store.mutate(mine.id, a => { a.motion.speed = 9; }));
     console.warn = realConsoleWarn;
     game.users.activeGM = gm;
-    ok(!lost && errors.some(m => /NotSaved/.test(m)) && Store.get(mine.id).motion.speed === 4 && (Store.canUndo(mine.id) === undoBefore),
+    ok(!lost && errors.some(m => says(m, "KAA.Error.NotSaved")) && Store.get(mine.id).motion.speed === 4 && (Store.canUndo(mine.id) === undoBefore),
       "with no GM connected, a player's change isn't saved (they're told; nothing half-done is left to undo)");
     // The GM takes the permission back
     perm({"kaa.edit": "PLAYER"}, {p1: {"kaa.edit": false}});
@@ -2573,7 +2600,7 @@ if ( process.env.KAA_PREVIEW ) {
     queries.length = 0;
     warned.length = 0;
     const plain = await as(player, () => Store.create({name: "Nope"}));
-    ok(!plain && !queries.length && warned.includes("KAA.Warn.NoPermission"), "without the hub a player can't save animations (unchanged)");
+    ok(!plain && !queries.length && heard(warned, "KAA.Warn.NoPermission"), "without the hub a player can't save animations (unchanged)");
     hubOn(true);
     perm({"kaa.edit": "PLAYER"});
     await Store.delete(mine.id);
@@ -2597,8 +2624,8 @@ if ( process.env.KAA_PREVIEW ) {
     await Store.importTemplates(one);
     ok(Store.library().some(t => t.name === "Lap (3)"), "(and Lap (3) the next time)");
     const copy = Store.library().find(t => t.name === "Lap (2)");
-    ok(copy.id !== tA.id && copy.unit === "grid" && copy.category === "loops" && copy.description === "Round" && !copy.tokens.length && !copy.owner,
-      "an imported template is a new one, scale-free, with its category and description");
+    ok(copy.id !== tA.id && copy.unit === "grid" && copy.category === "loops" && copy.description === "Round" && !copy.tokens.length && copy.owner === "u1",
+      "an imported template is a new one, scale-free, with its category and description (and is the GM's who imported it)");
     const builtinName = BUILTIN_TEMPLATES[0].name;
     const mixed = await Store.importTemplates([{name: "Broken"}, {name: "Bad shape", steps: [{shape: {type: "nope"}}]}, {name: "Odd", steps: "x"},
       {...one.templates[0], name: builtinName, category: "nonsense", builtin: true, tokens: ["T1"], id: "builtin-x"}]);
@@ -2613,12 +2640,14 @@ if ( process.env.KAA_PREVIEW ) {
       "an animation exported from the animator comes in as a template (in grid squares)");
     errors.length = 0;
     warned.length = 0;
-    ok((await importTemplateFile("not json")) === null && errors.includes("KAA.Error.NotJSON"), "a file that isn't JSON is refused, with a message");
-    ok((await importTemplateFile(JSON.stringify({hello: 1})))?.added === 0 && warned.includes("KAA.Warn.NoTemplatesInFile"), "(and one with no templates says so)");
+    ok((await importTemplateFile("not json")) === null && heard(errors, "KAA.Error.NotJSON"), "a file that isn't JSON is refused, with a message");
+    ok((await importTemplateFile(JSON.stringify({hello: 1})))?.added === 0 && heard(warned, "KAA.Warn.NoTemplatesInFile"), "(and one with no templates says so)");
     warned.length = 0;
     const libBefore = Store.library().length;
+    perm();
     const playerImport = await as(player, () => Store.importTemplates(one));
-    ok(playerImport === null && warned.includes("KAA.Warn.TemplatesGMOnly") && Store.library().length === libBefore, "only the GM imports templates (they belong to the world)");
+    ok(playerImport === null && heard(warned, "KAA.Warn.NoEditPermission") && Store.library().length === libBefore,
+      "a player the GM doesn't let draw can't import templates (and is told who decides)");
     // The gallery: Export, tick for Export, Import
     const saved = [];
     const realSave = utils.saveDataToFile;
@@ -2630,11 +2659,11 @@ if ( process.env.KAA_PREVIEW ) {
     let gctx = await gal._prepareContext({});
     let ghtml = gtpl(gctx);
     ok(/data-action="exportTemplates"/.test(ghtml) && /data-action="importTemplates"/.test(ghtml) && /data-action="pickTemplate"/.test(ghtml)
-      && /KAA\.Gallery\.ExportAll/.test(ghtml), "the gallery has Export all, Import, and a tick on each saved template");
+      && says(ghtml, "KAA.Gallery.ExportAll"), "the gallery has Export all, Import, and a tick on each saved template");
     acts.pickTemplate.call(gal, {}, {closest: () => ({dataset: {templateId: tB.id}})});
     gctx = await gal._prepareContext({});
     ghtml = gtpl(gctx);
-    ok(gctx.picked === 1 && /KAA\.Gallery\.ExportPicked/.test(ghtml) && !/KAA\.Gallery\.ExportAll/.test(ghtml) && gctx.cards.find(c => c.id === tB.id).picked, "ticking one: Export 1");
+    ok(gctx.picked === 1 && says(ghtml, "KAA.Gallery.ExportPicked") && !says(ghtml, "KAA.Gallery.ExportAll") && gctx.cards.find(c => c.id === tB.id).picked, "ticking one: Export 1");
     acts.exportTemplates.call(gal, {}, {});
     const file = saved.at(-1) && JSON.parse(saved.at(-1).data);
     ok(saved.length === 1 && saved[0].type === "application/json" && /\.json$/.test(saved[0].filename) && file.templates.length === 1
@@ -2645,7 +2674,8 @@ if ( process.env.KAA_PREVIEW ) {
     const pctx = await as(player, () => gal._prepareContext({}));
     const phtml = gtpl(pctx);
     ok(!/data-action="importTemplates"/.test(phtml) && /data-action="exportTemplates"/.test(phtml) && !/data-action="deleteTemplate"/.test(phtml),
-      "players may export, not import or delete");
+      "(and may export, not import or delete)");
+    perm({"kaa.edit": "PLAYER"});
     utils.saveDataToFile = realSave;
     for ( const t of Store.library().filter(x => /^Lap|\(2\)$/.test(x.name)) ) await Store.deleteFromLibrary(t.id);
     await Store.delete(src.id);
@@ -2696,12 +2726,12 @@ if ( process.env.KAA_PREVIEW ) {
     warned.length = 0;
     canvas.tokens.controlled = [];
     await ran(tm.command);
-    ok(warned.includes("KAA.Warn.SelectTokens") && Store.all().length === before, "(with nothing selected it says so and adds nothing)");
+    ok(heard(warned, "KAA.Warn.SelectTokens") && Store.all().length === before, "(with nothing selected it says so and adds nothing)");
     // A player who may not write script macros
     caps.delete("MACRO_SCRIPT");
     warned.length = 0;
     await as(player, async () => { drop(animationDragData(anim, scene), "6"); await flush(); });
-    ok(macros.length === 2 && warned.includes("KAA.Warn.NoMacroPermission"), "a player who may not write script macros is told so (no macro)");
+    ok(macros.length === 2 && heard(warned, "KAA.Warn.NoMacroPermission"), "a player who may not write script macros is told so (no macro)");
     caps.add("MACRO_SCRIPT");
     // Dragging: a list row and a gallery card carry what the hotbar reads (TextEditor.getDragEventData reads text/plain)
     const dragFrom = async (app, sel, dataset) => {
@@ -2719,8 +2749,8 @@ if ( process.env.KAA_PREVIEW ) {
     ok(rowData?.type === DRAG_ANIMATION && rowData.animId === anim.id && cardData?.templateId === tpl.id, "rows of the list and template cards can be dragged");
     const side = tpls.sidebar(await panelApp._prepareContext({}));
     const cards = Handlebars.compile(readFileSync(tplDir + "gallery.hbs", "utf8"))(await galApp._prepareContext({}));
-    ok(/kaa-anim-row[^>]*draggable="true"/.test(side) && /KAA\.Hotbar\.DragAnimation/.test(side) && /kaa-card-tpl[^>]*draggable="true"/.test(cards)
-      && /KAA\.Hotbar\.DragTemplate/.test(cards), "(and say so: drag onto the hotbar for a macro)");
+    ok(/kaa-anim-row[^>]*draggable="true"/.test(side) && says(side, "KAA.Hotbar.DragAnimation") && /kaa-card-tpl[^>]*draggable="true"/.test(cards)
+      && says(cards, "KAA.Hotbar.DragTemplate"), "(and say so: drag onto the hotbar for a macro)");
     await panelApp.close();
     await galApp.close();
     await flush();
@@ -2730,17 +2760,213 @@ if ( process.env.KAA_PREVIEW ) {
     delete me.assignHotbarMacro;
   }
 
-  // (30) Every new text has its words in lang/en.json
+  // (31) Players' templates (with the hub): a player allowed to draw saves, updates, imports and deletes their own,
+  // through the GM, who checks them; the gallery says whose a template is and offers only what the user may do
   {
+    hubOn(true);
+    perm({"kaa.edit": "PLAYER"});
+    const LIB = `${MOD}.library`;
+    const lib0 = structuredClone(settings.get(LIB) ?? {});
+    const libNow = () => settings.get(LIB) ?? {};
+    const gtpl = Handlebars.compile(readFileSync(tplDir + "gallery.hbs", "utf8"));
+    const point = defaultStep({type: "point", x: 3000, y: 3000});
+    const gmAnim = await Store.create({name: "GM lap", steps: [defaultStep({type: "ellipse", cx: 500, cy: 500, rx: 100, ry: 100})]});
+    const gmTpl = await Store.saveToLibrary(gmAnim, {name: "GM's lap"});
+    ok(gmTpl.owner === "u1" && libNow()[gmTpl.id].owner === "u1", "a template remembers who saved it (the GM's here)");
+    const legacy = {...structuredClone(gmTpl), id: "legacyTpl0000000", name: "Old one", owner: null};
+    settings.set(LIB, {...libNow(), [legacy.id]: legacy});
+    const mine = await as(player, () => Store.create({name: "Pat's walk", steps: [defaultStep({type: "ellipse", cx: 3050, cy: 3050, rx: 200, ry: 200})],
+      tokens: ["P1"]}));
+
+    // Save as template: through the GM, as theirs
+    queries.length = 0;
+    const saved = await as(player, () => Store.saveToLibrary(Store.get(mine.id), {name: "Pat's lap", category: "loops", description: "Round"}));
+    const own = saved && libNow()[saved.id];
+    ok(own && own.owner === "p1" && own.unit === "grid" && own.category === "loops" && near(own.steps[0].shape.rx, 2, 1e-9)
+      && queries.length === 1 && queries[0].data.name === RELAY_TPL_SAVE && !("anim" in queries[0].data.payload),
+      "a player saves their animation as a template: the GM's client saves it (from the animation on the scene), as theirs");
+    ok(Store.canAddTemplates(player) && Store.canEditTemplate(own, player) && !Store.canEditTemplate(gmTpl, player)
+      && !Store.canEditTemplate(legacy, player) && !Store.canEditTemplate(BUILTIN_TEMPLATES[0], player)
+      && Store.canEditTemplate(own, me) && Store.canEditTemplate(legacy, me), "they may change only their own templates (the GM, every saved one)");
+
+    // The panel: Save as template for their animation; the template bar for their own template only
+    await as(player, async () => {
+      const p = new AnimatorPanel();
+      Editor.select(mine.id);
+      const realInput = foundry.applications.api.DialogV2.input;
+      foundry.applications.api.DialogV2.input = async () => ({name: "From the panel", category: "mine", description: ""});
+      await AnimatorPanel.DEFAULT_OPTIONS.actions.saveTemplate.call(p, {}, {});
+      foundry.applications.api.DialogV2.input = realInput;
+      const fromPanel = Store.library().find(t => t.name === "From the panel");
+      ok(fromPanel?.owner === "p1" && Store.get(mine.id).templateId === fromPanel.id, "(also from the panel's Save as template, which links the animation to it)");
+      const c = await p._prepareContext({});
+      const html = Object.values(tpls).map(t => t(c)).join("\n");
+      ok(c.anim.template?.editable && /data-action="updateTemplate"/.test(html) && says(html, "KAA.Editor.EditingTemplate"),
+        "the panel offers Save to template for their own template");
+      await Store.mutate(mine.id, a => { a.templateId = gmTpl.id; }, {undo: false});
+      const c2 = await p._prepareContext({});
+      ok(!c2.anim.template?.editable && !/data-action="updateTemplate"/.test(Object.values(tpls).map(t => t(c2)).join("\n")),
+        "(not for someone else's)");
+      await Store.mutate(mine.id, a => { a.templateId = fromPanel.id; }, {undo: false});
+      Editor.select(null);
+    });
+
+    // Update their own; someone else's is refused on their client and by the GM
+    await as(player, () => Store.mutate(mine.id, a => { a.motion.speed = 9; }));
+    queries.length = 0;
+    const updated = await as(player, () => Store.updateTemplate(saved.id, Store.get(mine.id)));
+    ok(updated && libNow()[saved.id].motion.speed === 9 && libNow()[saved.id].owner === "p1" && libNow()[saved.id].name === "Pat's lap"
+      && queries[0]?.data.name === RELAY_TPL_UPDATE, "a player updates their own template (it keeps its name, and stays theirs)");
+    queries.length = 0;
+    warned.length = 0;
+    const notMine = await as(player, () => Store.updateTemplate(gmTpl.id, Store.get(mine.id)));
+    const notMineDel = await as(player, () => Store.deleteFromLibrary(gmTpl.id));
+    ok(!notMine && !notMineDel && !queries.length && heard(warned, "KAA.Warn.NotYourTemplate") && libNow()[gmTpl.id],
+      "a player can't update or delete someone else's template");
+    const forgedUpd = await relayAsk(RELAY_TPL_UPDATE, {sceneId: scene.id, animId: mine.id, id: gmTpl.id});
+    const forgedLegacy = await relayAsk(RELAY_TPL_DELETE, {id: legacy.id});
+    const forgedDel = await relayAsk(RELAY_TPL_DELETE, {id: saved.id}, other);
+    const forgedSave = await relayAsk(RELAY_TPL_SAVE, {sceneId: scene.id, animId: gmAnim.id, meta: {name: "Stolen"}});
+    const junk = await relayAsk(RELAY_TPL_SAVE, {sceneId: scene.id, animId: "nope"});
+    ok(!forgedUpd.ok && says(forgedUpd.e, "KAA.Error.NotYourTemplate") && !forgedLegacy.ok && !forgedDel.ok && !forgedSave.ok
+      && says(forgedSave.e, "KAA.Error.NotYours") && !junk.ok && libNow()[gmTpl.id].motion.speed !== 9 && libNow()[legacy.id] && libNow()[saved.id]
+      && !Store.library().some(t => t.name === "Stolen"), "the GM refuses forged requests (someone else's template or animation, or nonsense)");
+    perm({"kaa.edit": "GAMEMASTER"});
+    const noPerm = await relayAsk(RELAY_TPL_SAVE, {sceneId: scene.id, animId: mine.id, meta: {name: "Sneaky"}});
+    const noPermImport = await relayAsk(RELAY_TPL_IMPORT, {sceneId: scene.id, templates: [structuredClone(own)]});
+    ok(!noPerm.ok && !noPermImport.ok && !Store.library().some(t => t.name === "Sneaky"), "(and anyone without the permission to draw)");
+    perm({"kaa.edit": "PLAYER"});
+
+    // Import: through the GM; each becomes theirs, taken names get " (2)", what's too big or too long is skipped
+    const file = {module: MOD, type: "templates", templates: [
+      {...structuredClone(own), name: "Pat's lap", owner: "u1"},
+      {...structuredClone(gmTpl), name: "Fresh", builtin: true},
+      {...structuredClone(own), name: "Huge", steps: [{...structuredClone(own.steps[0]), label: "x".repeat(PLAYER_LIMITS.bytes)}]},
+      {...structuredClone(own), name: "Long", steps: Array.from({length: PLAYER_LIMITS.steps + 1}, () => structuredClone(point))},
+      {name: "Broken"}
+    ]};
+    queries.length = 0;
+    const imported = await as(player, () => importTemplateFile(JSON.stringify(file)));
+    const lap2 = Store.library().find(t => t.name === "Pat's lap (2)");
+    const fresh = Store.library().find(t => t.name === "Fresh");
+    ok(imported?.added === 2 && imported.renamed === 1 && imported.skipped === 3 && lap2?.owner === "p1" && fresh?.owner === "p1" && !fresh.builtin
+      && queries[0]?.data.name === RELAY_TPL_IMPORT && !Store.library().some(t => ["Huge", "Long", "Broken"].includes(t.name)),
+      "a player imports a file: each template becomes theirs, a taken name gets (2), too big or too many steps is skipped");
+    // At most PLAYER_LIMITS.templates each
+    const filler = {};
+    const have = Object.values(libNow()).filter(t => t.owner === "p1").length;
+    for ( let i = have; i < PLAYER_LIMITS.templates; i++ ) filler[`fill${String(i).padStart(12, "0")}`] = {...structuredClone(own), id: `fill${String(i).padStart(12, "0")}`, name: `Fill ${i}`};
+    settings.set(LIB, {...libNow(), ...filler});
+    errors.length = 0;
+    const realConsoleWarn = console.warn;
+    console.warn = () => {};
+    const over = await as(player, () => Store.saveToLibrary(Store.get(mine.id), {name: "One too many"}));
+    console.warn = realConsoleWarn;
+    const overImport = await relayAsk(RELAY_TPL_IMPORT, {sceneId: scene.id, templates: [{...structuredClone(own), name: "Also too many"}]});
+    ok(!over && errors.some(m => says(m, "KAA.Error.NotSaved") && m.includes(LOC("KAA.Error.TooManyTemplates", {max: PLAYER_LIMITS.templates})))
+      && overImport.ok && overImport.v.added === 0 && overImport.v.skipped === 1 && !Store.library().some(t => /too many/.test(t.name)),
+      `a player has at most ${PLAYER_LIMITS.templates} templates (saving one more says so; importing skips the rest)`);
+    settings.set(LIB, Object.fromEntries(Object.entries(libNow()).filter(([id]) => !id.startsWith("fill"))));
+
+    // The gallery: whose each template is; Import for them; Edit (linked) and Delete only on their own
+    const gal = new TemplateGallery();
+    gal.render = () => {};
+    const pctx = await as(player, () => gal._prepareContext({}));
+    const phtml = gtpl(pctx);
+    const card = id => pctx.cards.find(c => c.id === id);
+    ok(pctx.canAdd && /data-action="importTemplates"/.test(phtml) && card(saved.id).editable && !card(gmTpl.id).editable && !card(legacy.id).editable
+      && (phtml.match(/data-action="deleteTemplate"/g) ?? []).length === pctx.cards.filter(c => c.editable).length,
+      "the gallery offers a player Import, and Delete only on their own templates");
+    ok(card(saved.id).owner === LOC("KAA.Gallery.Owner", {name: "Pat"}) && card(legacy.id).owner === LOC("KAA.Gallery.Owner", {name: LOC("KAA.Gallery.TheGM")})
+      && !card(BUILTIN_TEMPLATES[0].id).owner && phtml.includes(Handlebars.escapeExpression(card(saved.id).owner)), "it shows whose each saved template is");
+    // Delete their own: through the GM
+    queries.length = 0;
+    foundry.applications.api.DialogV2.confirm = async () => true;
+    await as(player, () => TemplateGallery.DEFAULT_OPTIONS.actions.deleteTemplate.call(gal, {}, {closest: () => ({dataset: {templateId: lap2.id}})}));
+    ok(!libNow()[lap2.id] && queries[0]?.data.name === RELAY_TPL_DELETE, "a player deletes their own template (through the GM)");
+    // The GM may do everything: update and delete a player's (it stays theirs)
+    const gmUpd = await Store.updateTemplate(saved.id, gmAnim);
+    ok(gmUpd?.owner === "p1" && await Store.deleteFromLibrary(fresh.id) && !libNow()[fresh.id], "the GM updates (it stays the player's) and deletes players' templates");
+
+    // Without the hub: only the GM, as before
+    hubOn(false);
+    warned.length = 0;
+    queries.length = 0;
+    const offline = await as(player, () => Store.saveToLibrary(Store.get(mine.id), {name: "No hub"}));
+    const offImport = await as(player, () => Store.importTemplates(file));
+    const octx = await as(player, () => gal._prepareContext({}));
+    ok(!offline && !offImport && !queries.length && heard(warned, "KAA.Warn.TemplatesGMOnly") && !Store.canAddTemplates(player)
+      && !Store.canEditTemplate(libNow()[saved.id], player) && !octx.canAdd && !octx.cards.some(c => c.editable)
+      && !/data-action="importTemplates"|data-action="deleteTemplate"/.test(gtpl(octx)), "without the hub only the GM saves, imports or deletes templates (unchanged)");
+    settings.set(LIB, lib0);
+    await Store.delete(mine.id);
+    await Store.delete(gmAnim.id);
+  }
+
+  // (30) Every text is in lang/en.json: (a) every key the templates and scripts use exists, and (b) the templates
+  // have no English left outside {{localize}}
+  {
+    const {readdirSync} = await import("node:fs");
     const lang = JSON.parse(readFileSync(ROOT + "lang/en.json", "utf8"));
-    const has = key => key.split(".").reduce((o, k) => o?.[k], lang) !== undefined;
+    const text = key => key.split(".").reduce((o, k) => o?.[k], lang);
+    const has = key => typeof text(key) === "string";
+    const flat = (o, p = "") => Object.entries(o).flatMap(([k, v]) => (typeof v === "string" ? [`${p}${k}`] : flat(v, `${p}${k}.`)));
+    const allKeys = flat(lang);
+    const files = [...readdirSync(ROOT + "scripts").map(f => `scripts/${f}`), ...readdirSync(ROOT + "templates").map(f => `templates/${f}`)];
     const used = new Set();
-    for ( const f of ["scripts/model.js", "scripts/family.js", "scripts/hotbar.js", "scripts/gallery.js", "scripts/panel.js", "scripts/hud.js",
-      "templates/gallery.hbs", "templates/sidebar.hbs", "templates/editor.hbs", "templates/bar.hbs"] ) {
-      for ( const m of readFileSync(ROOT + f, "utf8").matchAll(/"(KAA\.(?:Warn|Error|Info|Permissions|Panel|Gallery|Hotbar|Macro)\.[A-Za-z.]+)"/g) ) used.add(m[1]);
+    const patterns = new Set();
+    for ( const f of files ) {
+      const src = readFileSync(ROOT + f, "utf8");
+      for ( const m of src.matchAll(/["'`](KAA\.[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)["'`]/g) ) used.add(`${f}: ${m[1]}`);
+      // Keys put together at run time (`KAA.Panel.HomingTo.${to}`): at least one key must fit
+      for ( const m of src.matchAll(/`(KAA\.[^`]*\$\{[^`]*)`/g) ) patterns.add(`${f}: ${m[1]}`);
+      // Keys given to a file's own short helpers (hud.js: t("Play") is KAA.HUD.Play; guides.js: loc("Finish") is KAA.Guide.Finish)
+      if ( f === "scripts/hud.js" ) for ( const m of src.matchAll(/\bt\("([A-Za-z0-9_.]+)"\)/g) ) used.add(`${f}: KAA.HUD.${m[1]}`);
+      if ( f === "scripts/guides.js" ) for ( const m of src.matchAll(/\b(?:loc|fmt)\("([A-Za-z0-9_.]+)"/g) ) used.add(`${f}: KAA.Guide.${m[1]}`);
     }
-    const missing = [...used].filter(k => !has(k));
-    ok(!missing.length && used.size > 30, `every new message is in lang/en.json${missing.length ? " (missing: " + missing.join(", ") + ")" : ""} [${used.size} keys]`);
+    const missing = [...used].filter(u => !has(u.split(": ")[1]));
+    const unfit = [...patterns].filter(u => {
+      const rx = new RegExp(`^${u.split(": ")[1].split(/\$\{[^}]*\}/).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[A-Za-z0-9_-]+")}$`);
+      return !allKeys.some(k => rx.test(k));
+    });
+    ok(!missing.length && !unfit.length && used.size > 400, `every key used in the templates and scripts is in lang/en.json${
+      missing.length || unfit.length ? ` (missing: ${[...missing, ...unfit].join(", ")})` : ""} [${used.size} keys, ${patterns.size} put together]`);
+
+    // Every text read at run time is a real text, not a key left over (tables of choices, built-in templates, guides)
+    const {SHAPE_TYPES, HOMING_TARGETS, SPEED_UNITS, FACING_MODES, ART_FACING, EASE_PRESETS, TOOLS} = await imp("const.js");
+    const {TEMPLATE_CATEGORIES} = await imp("templates.js");
+    const {ACCESS_MODES} = await imp("model.js");
+    const {LIFT_MODES} = await imp("lift.js");
+    const {SYMMETRY_MODES} = await imp("symmetry.js");
+    const {toolHelp} = await imp("guides.js");
+    const leftover = [];
+    const look = (where, v) => {
+      if ( typeof v === "string" ) {
+        if ( /^KAA\./.test(v) ) leftover.push(`${where}: ${v}`);
+      } else if ( v && (typeof v === "object") ) for ( const [k, x] of Object.entries(v) ) look(`${where}.${k}`, x);
+    };
+    const tables = {SHAPE_TYPES, HOMING_TARGETS, SPEED_UNITS, FACING_MODES, ART_FACING, EASE_PRESETS, TOOLS, TEMPLATE_CATEGORIES, ACCESS_MODES, LIFT_MODES, SYMMETRY_MODES};
+    for ( const [name, table] of Object.entries(tables) ) look(name, table);
+    for ( const t of BUILTIN_TEMPLATES ) look(t.id, {name: t.name, description: t.description});
+    for ( const name of Object.keys(TOOLS) ) look(`guide ${name}`, toolHelp(name));
+    for ( const to of Object.keys(HOMING_TARGETS) ) look(`homing ${to}`, LOC(`KAA.Panel.HomingTo.${to}`, {number: 1, name: "x"}));
+    ok(!leftover.length && BUILTIN_TEMPLATES[0].name === LANG.KAA.Builtin.pace.Name,
+      `every text read at run time is in lang/en.json (tables, built-in templates, tool guides)${leftover.length ? ": " + leftover.join(", ") : ""}`);
+
+    // (b) No English left in the templates: text between tags, and the attributes people read (titles, tooltips,
+    // placeholders, labels), once the Handlebars expressions are taken out. Symbols and units are fine.
+    const ALLOW = new Set(["px", "ms", "s", "x", "y", "Hz"]);
+    const left = [];
+    for ( const f of readdirSync(ROOT + "templates").filter(n => n.endsWith(".hbs")) ) {
+      const src = readFileSync(ROOT + "templates/" + f, "utf8")
+        .replace(/{{!--[\s\S]*?--}}|{{![\s\S]*?}}/g, "")
+        .replace(/{{{?[\s\S]*?}?}}/g, " ");
+      const read = [...src.matchAll(/\b(?:title|placeholder|aria-label|data-tooltip|alt|label)="([^"]*)"/g)].map(m => m[1]);
+      read.push(src.replace(/<[^>]*>/g, " "));
+      const words = read.join(" ").match(/[A-Za-z]{2,}/g)?.filter(w => !ALLOW.has(w)) ?? [];
+      if ( words.length ) left.push(`${f}: ${[...new Set(words)].slice(0, 8).join(" ")}`);
+    }
+    ok(!left.length, `the templates have no English left outside {{localize}}${left.length ? ": " + left.join("; ") : ""}`);
   }
 
   ui.notifications.warn = realWarn;
@@ -2806,6 +3032,13 @@ if ( process.env.KAA_PREVIEW ) {
   TemplateGallery.DEFAULT_OPTIONS.actions.pickCategory.call(gallery, {}, {dataset: {category: "attacks"}});
   writeFileSync(OUT + "preview-attacks.html", page(gtpl(await gallery._prepareContext({})), {id: "kaa-gallery", cls: "kaa-panel kaa-gallery", title: "Animation templates"}));
   console.log("previews v1.1 written");
+}
+
+/* ---------------- KAA.poseAt (for tokens on scenes this client doesn't show) ---------------- */
+{
+  const still = scene.tokens.contents.find(t => !t.getFlag("kostis-actual-animator", "playback"));
+  ok(typeof KAA.poseAt === "function" && (still ? KAA.poseAt(still) === null : true),
+    "KAA.poseAt works out where a playing token is (nothing for one that isn't playing)");
 }
 
 console.log(fails ? `\n${fails} FAILURE(S)` : "\nALL PASSED");

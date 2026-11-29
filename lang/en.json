@@ -15,7 +15,10 @@
       "TemplatesGMOnly": "Only the GM can add saved templates (they belong to the world).",
       "NoTemplatesToExport": "There are no saved templates to export. Save an animation as a template first.",
       "NoTemplatesInFile": "No templates found in that file. Choose a file exported from the template gallery (or an animation exported from the animator).",
-      "NoMacroPermission": "You aren't allowed to make script macros in this world (Foundry's \"Use script macros\" permission)."
+      "NoMacroPermission": "You aren't allowed to make script macros in this world (Foundry's \"Use script macros\" permission).",
+      "TemplateNotFound": "Template \"{name}\" not found.",
+      "NotYourTemplate": "That template isn't yours: you can only change the templates you saved.",
+      "TemplateFileTooBig": "That file is too big to send to the GM."
     },
     "Info": {
       "MinNodes": "A path needs at least two nodes (three for a closed loop).",
@@ -229,7 +232,10 @@
       "NotSaved": "\"{name}\" wasn't saved: {error}",
       "NotDeleted": "\"{name}\" wasn't deleted: {error}",
       "NotJSON": "That file isn't a templates file (it isn't JSON).",
-      "MacroFailed": "Couldn't make the macro: {error}"
+      "MacroFailed": "Couldn't make the macro: {error}",
+      "NotYourTemplate": "That template isn't yours: you can only change the templates you saved.",
+      "TooManyTemplates": "Too many templates: you can have at most {max}. Delete one first.",
+      "NotImported": "The templates weren't added: {error}"
     },
     "Permissions": {
       "Play": {
@@ -238,7 +244,7 @@
       },
       "Edit": {
         "Label": "Draw and change their own animations",
-        "Hint": "Opens the animator for them: they see and change only the animations they made, and the GM's client saves them. Players can't change saved templates."
+        "Hint": "Opens the animator for them: they see and change only the animations and templates they made, and the GM's client saves them."
       }
     },
     "Panel": {
@@ -247,7 +253,104 @@
       "MineHint": "You see only the animations you made. The GM sees them all.",
       "AccessByGM": "The GM decides who else can play it.",
       "HelpHotbar": "Hotbar: drag an animation from the list onto the macro hotbar. The macro plays it on the selected tokens (on its own tokens when none are selected).",
-      "HelpMine": "Yours only: you see and change the animations you made. The GM's client saves them, so the GM must be connected."
+      "HelpMine": "Yours only: you see and change the animations you made. The GM's client saves them, so the GM must be connected.",
+      "NewAnimation": "New animation",
+      "Animations": "Animations",
+      "Tab": {
+        "path": "Path & shapes",
+        "motion": "Motion",
+        "facing": "Facing",
+        "symmetry": "Symmetry",
+        "tokens": "Tokens"
+      },
+      "StepsOne": "{count} step",
+      "StepsMany": "{count} steps",
+      "TokensOne": "{count} token",
+      "TokensMany": "{count} tokens",
+      "HomingLeg": "Homing leg {to}",
+      "HomingTo": {
+        "target": "to target {number}",
+        "home": "back to its start",
+        "anchor": "to the anchor",
+        "token": "to {name}"
+      },
+      "AToken": "a token",
+      "LengthLive": "live",
+      "LengthStop": "stop",
+      "Seconds": "{seconds} s",
+      "Endless": "∞ (endless)",
+      "Choose": "— choose —",
+      "Laps": "Laps",
+      "Passes": "Passes",
+      "LapsHint": "Times around the loop (fractions allowed, e.g. 0.5 = half way)",
+      "PassesHint": "Each extra pass reverses direction (there and back)",
+      "MissingToken": "Missing token",
+      "AnotherAnimation": "another animation",
+      "FirstTarget": "The first token I target (T) when playing",
+      "TransformStep": "step {number}",
+      "TransformWhole": "the whole animation",
+      "NotSet": "not set",
+      "NobodyYet": "nobody yet",
+      "Idle": "idle",
+      "Paused": "paused",
+      "LoopNumber": "loop {number}",
+      "ImportTitle": "Import animation",
+      "ImportPaste": "Paste animation JSON exported from this module.",
+      "ImportCentre": "Place at the centre of the current view",
+      "Import": "Import",
+      "NotAnimation": "Not an animation",
+      "ImportFailed": "Import failed: {error}",
+      "ExportTitle": "Export: {name}",
+      "Copy": "Copy",
+      "Download": "Download",
+      "Close": "Close",
+      "Copied": "Copied to clipboard.",
+      "DeleteTitle": "Delete animation",
+      "DeleteContent": "<p>Delete <strong>{name}</strong>? Tokens playing it will stop where they are.</p>",
+      "Field": {
+        "Closed": "Closed loop",
+        "ClosedHint": "Join the last node back to the first",
+        "CentreX": "Centre X",
+        "CentreY": "Centre Y",
+        "RadiusX": "Radius X",
+        "RadiusY": "Radius Y",
+        "Rotation": "Rotation °",
+        "Arc": "Arc °",
+        "ArcHint": "Less than 360 makes an open arc",
+        "Width": "Width",
+        "Height": "Height",
+        "CornerRadius": "Corner radius",
+        "Radius": "Radius",
+        "Sides": "Sides",
+        "StarDepth": "Star depth %",
+        "StarDepthHint": "0 = plain polygon",
+        "CornerSmoothing": "Corner smoothing %",
+        "InnerRadius": "Inner radius",
+        "OuterRadius": "Outer radius",
+        "Turns": "Turns",
+        "CounterClockwise": "Counter-clockwise",
+        "StartX": "Start X",
+        "StartY": "Start Y",
+        "EndX": "End X",
+        "EndY": "End Y",
+        "Amplitude": "Amplitude",
+        "Wavelength": "Wavelength",
+        "Form": "Form",
+        "Sine": "Smooth sine",
+        "Zigzag": "Sharp zig-zag",
+        "X": "X",
+        "Y": "Y",
+        "FliesTo": "Flies to",
+        "TargetNumber": "Target number",
+        "TargetNumberHint": "Which of your targeted tokens (in the order you targeted them). Symmetry copies take the next ones.",
+        "Token": "Token",
+        "Curve": "Curve %",
+        "CurveHint": "How far the flight bows sideways; copies alternate sides",
+        "StopShort": "Stop short (squares)",
+        "StopShortHint": "Land this far before the destination (e.g. 1 to end beside it)"
+      },
+      "Title": "Kostis's Actual Animator",
+      "Unnamed": "Animation"
     },
     "Gallery": {
       "Locked": "Apply and Edit are for the GM: only someone allowed to change this scene can add templates to it.",
@@ -260,7 +363,37 @@
       "ImportHint": "Add the templates of a file (exported from this gallery, or an animation exported from the animator). Names already taken get (2)",
       "Pick": "Tick for Export",
       "Unpick": "Untick (not exported)",
-      "CustomizeHint": "Put an editable copy on the scene, as your own animation"
+      "CustomizeHint": "Put an editable copy on the scene, as your own animation",
+      "Title": "Animation templates",
+      "Search": "Search templates…",
+      "AllTemplates": "All templates",
+      "ApplyToOne": "Apply to <strong>{count}</strong> token",
+      "ApplyToMany": "Apply to <strong>{count}</strong> tokens",
+      "SelectToApply": "Select tokens on the map to apply templates in one click.",
+      "AimedOne": "Aimed at <strong>{count}</strong> target",
+      "AimedMany": "Aimed at <strong>{count}</strong> targets",
+      "AimHint": "Attacks fly at the tokens you target (T). Orbits circle the first one.",
+      "NoScene": "Open a scene to add templates to it.",
+      "Empty": "No templates here yet.",
+      "EmptyHint": "Open an animation in the animator and press <i class=\"fa-solid fa-book-bookmark\" inert></i> to save it as your own template.",
+      "Delete": "Delete",
+      "DeleteTitle": "Delete template",
+      "DeleteText": "Delete the template {name}?",
+      "Apply": "Apply",
+      "ApplyHint": "Add it to the scene, assign the selected tokens and play",
+      "Edit": "Edit",
+      "EditHint": "Open this template in the editor; save your changes back to it from there",
+      "Customize": "Customize",
+      "CopyHint": "Open an editable copy in the editor; save it as your own template from there",
+      "Owner": "Saved by {name}",
+      "TheGM": "the GM",
+      "SomeoneGone": "a removed user",
+      "Badge": {
+        "Height": "height",
+        "OnToken": "on token",
+        "Follows": "follows target",
+        "Homing": "homing"
+      }
     },
     "Hotbar": {
       "DragAnimation": "Drag onto the hotbar for a macro that plays it on the selected tokens",
@@ -269,6 +402,715 @@
     "Macro": {
       "Play": "Play {name}",
       "Apply": "Apply {name}"
+    },
+    "Tools": {
+      "kaaEdit": {
+        "Title": "Select & edit (drag nodes, handles, shapes)",
+        "Short": "Select & edit"
+      },
+      "kaaPen": {
+        "Title": "Curve / line pen — click to add nodes, drag to pull curve handles, click the first node to close",
+        "Short": "Curve / line pen"
+      },
+      "kaaFreehand": {
+        "Title": "Freehand — drag to draw a smooth path",
+        "Short": "Freehand"
+      },
+      "kaaEllipse": {
+        "Title": "Circle / ellipse — drag from the centre (Shift: circle)",
+        "Short": "Circle / ellipse"
+      },
+      "kaaRect": {
+        "Title": "Square / rectangle — drag corner to corner (Shift: square, Alt: from centre)",
+        "Short": "Square / rectangle"
+      },
+      "kaaPolygon": {
+        "Title": "Polygon / star — drag from the centre",
+        "Short": "Polygon / star"
+      },
+      "kaaSpiral": {
+        "Title": "Spiral — drag from the centre",
+        "Short": "Spiral"
+      },
+      "kaaWave": {
+        "Title": "Wave / zig-zag — drag from start to end",
+        "Short": "Wave / zig-zag"
+      },
+      "kaaFigure8": {
+        "Title": "Figure eight — drag from the centre",
+        "Short": "Figure eight"
+      },
+      "kaaPoint": {
+        "Title": "Waypoint — click to place a stop",
+        "Short": "Waypoint"
+      },
+      "Snap": "Snap new points to the grid (hold Ctrl to invert while drawing)",
+      "ShowAll": "Show the paths of every animation on this scene",
+      "Panel": "Open the animator control panel"
+    },
+    "Layer": {
+      "TargetToPreview": "{num}: target a token to preview",
+      "LegTo": "{num} → {label}",
+      "LegTarget": "target {index}",
+      "LegHome": "home",
+      "LegAnchor": "anchor",
+      "LegToken": "token"
+    },
+    "HUD": {
+      "Title": "Animations",
+      "Empty": "No animation assigned to this token.",
+      "Paused": "paused",
+      "Moving": "moving",
+      "Play": "Play",
+      "PauseResume": "Pause / resume",
+      "PauseResumeLabel": "Pause or resume",
+      "StopHere": "Stop here",
+      "StopReturn": "Stop and return to start",
+      "Templates": "Templates",
+      "Animator": "Animator"
+    },
+    "Launcher": {
+      "Templates": "Templates",
+      "DrawPath": "Draw a path"
+    },
+    "Thumbs": {
+      "Empty": "empty"
+    },
+    "Sidebar": {
+      "Search": "Search animations…",
+      "NewAnimation": "New animation",
+      "TemplatesHint": "Templates — ready-made animations and your own",
+      "Templates": "Templates",
+      "ImportHint": "Import from JSON",
+      "Import": "Import",
+      "Empty": "No animations on this scene yet.",
+      "EmptyHint": "Create one, then draw its path on the map.",
+      "Paused": "paused",
+      "Stop": "Stop",
+      "Play": "Play",
+      "PauseAllHint": "Pause everything on this scene",
+      "PauseAll": "Pause all",
+      "StopAllHint": "Stop everything on this scene",
+      "StopAll": "Stop all"
+    },
+    "Bar": {
+      "HistoryHint": "Everything you can undo, newest first: click a step to undo back to it",
+      "History": "History",
+      "HideHelp": "Hide the help",
+      "ShowHelp": "How this works",
+      "Help": "Help",
+      "HelpDraw": "<strong>Draw a path:</strong> press New animation, or pick a tool in the animator's controls on the left of the map. Each shape you draw is a step: tokens travel the steps in order.",
+      "HelpChange": "<strong>Change it:</strong> with Select &amp; edit, drag points and shapes on the map; the tabs here set speed, looping, facing and more.",
+      "HelpPick": "<strong>Pick on map:</strong> this window closes while you click on the map and comes back once you have. Right-click the map to cancel.",
+      "HelpClickTokens": "<strong>Click tokens on map:</strong> click each token, then press Done picking.",
+      "HelpPlay": "<strong>Play:</strong> assign tokens in the Tokens tab (or select some on the map), then press Play below.",
+      "HelpUndo": "<strong>Undo</strong> (next to the tabs) takes back the last change to this animation.",
+      "HelpUndoHub": "Ctrl+Z on the map and History take back the latest step of any Kostis's Flying Paths module."
+    },
+    "Transport": {
+      "PlayHint": "Play on the assigned tokens ({count}), or on the selected tokens if none are assigned",
+      "Play": "Play",
+      "SelectedHint": "Play on the selected tokens only",
+      "Selected": "Selected ({count})",
+      "Resume": "Resume",
+      "Pause": "Pause",
+      "StopHint": "Stop where they are",
+      "Stop": "Stop",
+      "StopReturnHint": "Stop and send them back to where they started",
+      "StopReturn": "Stop and return",
+      "StopEndHint": "Stop and jump to the end of the run",
+      "StopEnd": "Stop at end",
+      "RestartHint": "Restart from the beginning",
+      "Restart": "Restart",
+      "RateHint": "Live speed multiplier. Running tokens change speed instantly, without jumping.",
+      "Rate": "Rate",
+      "PreviewHint": "Preview: a ghost runs the animation on the map without moving any token",
+      "Preview": "Preview",
+      "Moving": "{count} moving",
+      "Idle": "idle",
+      "NoAnim": "Select or create an animation to play it."
+    },
+    "Choices": {
+      "Shape": {
+        "path": "Curve / Line",
+        "ellipse": "Circle / Ellipse",
+        "rect": "Square / Rectangle",
+        "polygon": "Polygon / Star",
+        "spiral": "Spiral",
+        "wave": "Wave / Zig-zag",
+        "figure8": "Figure eight",
+        "point": "Waypoint",
+        "homing": "Homing leg"
+      },
+      "Homing": {
+        "target": "A targeted token",
+        "home": "Back to its start",
+        "anchor": "The anchor token",
+        "token": "A specific token"
+      },
+      "Speed": {
+        "grid": "squares / s",
+        "units": "scene units / s",
+        "px": "pixels / s",
+        "PerSecond": "{units} / s"
+      },
+      "Facing": {
+        "keep": {
+          "Label": "Static",
+          "Hint": "The token keeps the facing it started with."
+        },
+        "path": {
+          "Label": "Follow path",
+          "Hint": "Face the direction of travel, turning smoothly with the curve."
+        },
+        "turn": {
+          "Label": "Turn with path",
+          "Hint": "Keep the starting facing, but turn exactly as much as the path turns — circling slowly spins the token the same way."
+        },
+        "spin": {
+          "Label": "Spin",
+          "Hint": "Rotate continuously at a fixed speed."
+        },
+        "fixed": {
+          "Label": "Fixed angle",
+          "Hint": "Hold one exact angle for the whole run."
+        },
+        "center": {
+          "Label": "Face centre",
+          "Hint": "Face the centre of the current shape (great for orbits)."
+        },
+        "point": {
+          "Label": "Face point",
+          "Hint": "Always face a chosen point on the map."
+        },
+        "token": {
+          "Label": "Face token",
+          "Hint": "Track another token, even while it moves."
+        },
+        "target": {
+          "Label": "Smart target",
+          "Hint": "Always look at the nearest, farthest, most or least wounded token of a group — enemies, allies, players, anyone, or your own chosen group."
+        }
+      },
+      "Art": {
+        "down": "Down (Foundry default)",
+        "up": "Up",
+        "right": "Right",
+        "left": "Left"
+      },
+      "Ease": {
+        "none": "None",
+        "gentle": "Gentle",
+        "smooth": "Smooth",
+        "heavy": "Heavy"
+      },
+      "Lift": {
+        "none": {
+          "Label": "Flat",
+          "Hint": "Stays on the ground."
+        },
+        "arc": {
+          "Label": "Arc",
+          "Hint": "One thrown arc over the whole step — a lob, a leap, a jump."
+        },
+        "hops": {
+          "Label": "Hops",
+          "Hint": "Equal hops all along the step (bunny hops, a skipping goblin)."
+        },
+        "bounce": {
+          "Label": "Drop & bounce",
+          "Hint": "Falls from the height, hits the floor and bounces lower and lower until it settles."
+        },
+        "skip": {
+          "Label": "Skip",
+          "Hint": "Like a stone skipping on water: each hop shorter and lower than the last."
+        },
+        "bob": {
+          "Label": "Hover",
+          "Hint": "Floats gently up and down (flying creatures, wisps, magic items)."
+        }
+      },
+      "Symmetry": {
+        "rotate": {
+          "Label": "Radial",
+          "Hint": "Copies are rotated evenly around the centre (×2 = opposite side, ×3 = every 120°…)."
+        },
+        "mirror": {
+          "Label": "Kaleidoscope",
+          "Hint": "Every other copy is a mirror image, like the slices of a kaleidoscope."
+        }
+      },
+      "Access": {
+        "setting": "Players who own the token, if they may play animations",
+        "owners": "Anyone who owns the token",
+        "players": "Only the players chosen here (on tokens they own)",
+        "gm": "Only the GM"
+      },
+      "Rule": {
+        "nearest": "Nearest",
+        "farthest": "Farthest",
+        "mostDamaged": "Most wounded",
+        "leastDamaged": "Least wounded"
+      },
+      "Group": {
+        "enemies": "Enemies",
+        "allies": "Allies",
+        "players": "Player characters",
+        "all": "Any token",
+        "custom": "My chosen group"
+      }
+    },
+    "Editor": {
+      "NoScene": "No scene is being viewed",
+      "NoSceneHint": "Open a scene to create and run animations.",
+      "WelcomeTitle": "Kostis's Actual Animator",
+      "WelcomeIntro": "Draw exact paths and send tokens along them, smooth and at whatever speed you choose.",
+      "Guide1": "<strong>New animation</strong> (left), or pick one from the list.",
+      "Guide2": "<strong>Draw</strong> its path on the map: curves, lines, circles, squares, stars, spirals, waves, waypoints. Each shape becomes a step.",
+      "Guide3": "<strong>Tune</strong> speed, looping, easing and facing.",
+      "Guide4": "<strong>Assign tokens</strong> and press <i class=\"fa-solid fa-play\" inert></i> Play.",
+      "Create": "Create an animation",
+      "NamePlaceholder": "Animation name",
+      "Folder": "Folder",
+      "FolderHint": "Group animations into folders",
+      "Locate": "Show on map",
+      "LocateLabel": "Locate",
+      "MoveHere": "Move the whole animation to the centre of the view",
+      "MoveHereLabel": "Move here",
+      "Duplicate": "Duplicate",
+      "ExportJSON": "Export JSON",
+      "Export": "Export",
+      "DeleteAnim": "Delete animation",
+      "Delete": "Delete",
+      "Colour": "Colour {color}",
+      "TotalLength": "Total path length",
+      "OneCycle": "One cycle at the current speed",
+      "WholeRun": "Whole run",
+      "UndoHint": "Undo the last change to this animation (Ctrl+Z on the map)",
+      "NothingToUndo": "Nothing to undo in this animation",
+      "Undo": "Undo",
+      "HomingLegHint": "Homing leg: fly to a targeted token, following it if it moves",
+      "HomingLeg": "Homing leg",
+      "ReturnHomeHint": "Return home: fly back to where it started",
+      "ReturnHome": "Return home",
+      "SnapHint": "Snap new points to the grid (Ctrl inverts while drawing)",
+      "GridSnap": "Grid snap",
+      "DrawingOptions": "Drawing options",
+      "PenCurvatureHint": "Curvature given to new pen nodes. 0 = straight lines; you can still pull curve handles by dragging while you click.",
+      "PenCurvature": "Pen curvature",
+      "PolygonSides": "Polygon sides",
+      "StarDepth": "Star depth %",
+      "SpiralTurns": "Spiral turns",
+      "SpiralInner": "Spiral inner %",
+      "WaveForm": "Wave form",
+      "Sine": "Smooth sine",
+      "Zigzag": "Sharp zig-zag",
+      "WaveHeight": "Wave height (squares)",
+      "WaveLength": "Wave length (squares)",
+      "PointWait": "Waypoint wait (s)",
+      "RelativeNote": "Relative animation: each token runs this shape from where it stands. Faint outlines on the map show where.",
+      "MovePathHint": "Move the drawn path so it starts at {name}",
+      "MovePath": "Move path to {name}",
+      "Transform": "Transform {target}",
+      "RotateLeft": "Rotate 15° counter-clockwise",
+      "RotateRight": "Rotate 15° clockwise",
+      "Rotate90": "Rotate 90° clockwise",
+      "Shrink": "Shrink by 10%",
+      "Grow": "Grow by 10%",
+      "EmptySteps": "Pick a drawing tool above and draw on the map. Every shape becomes a <strong>step</strong>; tokens travel the steps in order and are linked between them automatically.",
+      "StepLoop": "loop ×{laps}",
+      "StepReversed": "reversed",
+      "StepWaits": "waits {wait}s",
+      "StepTeleports": "teleports in",
+      "MoveUp": "Move up",
+      "MoveDown": "Move down",
+      "DisableStep": "Disable step",
+      "EnableStep": "Enable step",
+      "Toggle": "Toggle",
+      "DuplicateStep": "Duplicate step",
+      "DeleteStep": "Delete step",
+      "StepNumber": "Step {number}",
+      "ConvertHint": "Turn this shape into nodes you can reshape freely",
+      "Convert": "Make editable curve",
+      "Label": "Label",
+      "SpeedMulHint": "Multiplies the animation speed for this step only",
+      "SpeedMul": "Speed ×",
+      "WaitHint": "Pause here after finishing this step",
+      "Wait": "Wait after (s)",
+      "ArriveHint": "How the token gets from the previous step to the start of this one",
+      "ArriveBy": "Arrive by",
+      "Travelling": "Travelling",
+      "Teleporting": "Teleporting",
+      "Reverse": "Reverse direction",
+      "StartPointHint": "Where on the loop the token starts. You can also drag the green start marker on the map.",
+      "StartPoint": "Start point",
+      "Homing": "Homing",
+      "Geometry": "Geometry",
+      "HomingHint": "Aimed when you press Play at the tokens you have targeted (T), and re-aimed every frame if they move. Symmetry copies spread across your targets and curve to alternating sides.",
+      "PickHomingToken": "Pick the token on the map",
+      "HeightBounce": "Height & bounce",
+      "HeightHint": "Peak height in grid squares",
+      "HeightSquares": "Height (squares)",
+      "Hops": "Hops",
+      "Bounces": "Bounces",
+      "Bobs": "Bobs per second",
+      "DecayHint": "How high each bounce is compared to the one before",
+      "Decay": "Each bounce keeps",
+      "NeedsWait": "A waypoint bounces during its wait. Give this step a <strong>Wait after</strong> time (e.g. 2 s).",
+      "NodeCount": "{count} nodes",
+      "AllSharp": "All sharp",
+      "AllSmooth": "All smooth",
+      "PreviousNode": "Previous node",
+      "NextNode": "Next node",
+      "NodeNumber": "Node {number}",
+      "Sharp": "Sharp",
+      "Smooth": "Smooth",
+      "FreeHandles": "Free handles",
+      "CurvatureHint": "How rounded the path is as it passes through this node",
+      "Curvature": "Curvature",
+      "SegmentNumber": "Segment {number} → {next}",
+      "BendHint": "Bow this segment into an arc. ±100% ≈ a half circle. You can also drag the ◆ handle on the map.",
+      "Bend": "Bend",
+      "PathHelp": "Click a node on the map to set its curvature. Drag a ◆ to bend that segment, drag the round knobs to shape the curve (Alt breaks the mirror), double-click the line to add a node, double-click a node to toggle sharp/smooth, right-click a node to remove it. Drag an end node onto the other end to close the loop.",
+      "Facing": "Facing",
+      "OwnFacing": "This step has its own facing (Facing tab).",
+      "UseAnimFacing": "Use animation facing",
+      "UsesAnimFacing": "Uses the animation's facing.",
+      "GiveOwnFacing": "Give this step its own",
+      "Speed": "Speed",
+      "SquaresPerSecond": "Squares/s:",
+      "SpeedHint": "Movement is exact and constant along curves. Per-step speed multipliers live in each step's settings; the <strong>Rate</strong> slider at the bottom changes running tokens live without a jump.",
+      "Easing": "Easing",
+      "EaseInHint": "Time to reach full speed after every stop",
+      "EaseIn": "Ease in (s)",
+      "EaseOutHint": "Time to slow down before every stop",
+      "EaseOut": "Ease out (s)",
+      "EasingHint": "Ramps apply at the start, at waypoint waits and teleports, and at the end. Between them the speed is exact.",
+      "Looping": "Looping",
+      "Once": "Once",
+      "Loop": "Loop",
+      "PingPong": "Back & forth",
+      "CyclesHint": "0 = forever",
+      "Cycles": "Cycles (0 = ∞)",
+      "GapHint": "Pause between cycles",
+      "Gap": "Pause between (s)",
+      "ReturnHint": "How to get from the end back to the start, when they are not already joined",
+      "ReturnBy": "Return to start by",
+      "HeightEffects": "Height effects",
+      "HeightUnused": "No step uses height yet. Set <em>Height &amp; bounce</em> on a step in the Path tab (arcs, hops, drop &amp; bounce, skipping, hovering).",
+      "GrowHint": "How much bigger the token looks per square of height",
+      "GrowPerSquare": "Grow per square",
+      "RiseHint": "How far up the screen the token is drawn per square of height (its shadow stays on the ground)",
+      "Rise": "Lift on screen",
+      "Shadow": "Shadow on the ground",
+      "Elevation": "Show height as elevation",
+      "StartFinish": "Start & finish",
+      "OnPath": "On the drawn path",
+      "OnPathHint": "Tokens run the path exactly where it is drawn.",
+      "Relative": "Relative to each token",
+      "RelativeHint": "The path's shape moves with the token, so it starts wherever the token stands. Great for formations and reusable moves.",
+      "Follow": "Follow a token",
+      "FollowHint": "The path is attached to another token and moves with it — orbs orbiting a walking wizard, a bodyguard circling its ward.",
+      "FollowLabel": "Follow",
+      "PickOnMap": "Pick on map",
+      "ApproachHint": "How a token reaches the start of the path",
+      "Approach": "Get to the start by",
+      "FinishHint": "What happens when the run is over",
+      "Finish": "When finished",
+      "Stay": "Stay at the end",
+      "TravelBack": "Travel back to the origin",
+      "TeleportBack": "Teleport back to the origin",
+      "SeveralTokens": "Several tokens",
+      "Together": "Together",
+      "OneAfterAnother": "One after another",
+      "SpreadEvenly": "Spread evenly",
+      "StaggerDelay": "Delay between tokens (s)",
+      "SpreadHint": "\"Spread evenly\" places endlessly looping tokens at equal gaps around the loop (a patrol, an orbiting ring of wisps). For runs that end, it staggers their starts across the run.",
+      "LockWarn": "Some assigned tokens have <em>Lock Rotation</em> enabled in their token settings, so they won't visibly turn.",
+      "AnimFacing": "Animation facing",
+      "StepOverride": "Step {number} override",
+      "UseAnimFacingAgain": "Use the animation's facing again",
+      "StepUsesAnimFacing": "Step {number} uses the animation's facing.",
+      "GiveStepOwnFacing": "Give step {number} its own facing",
+      "SelectStepHint": "Select a step in the Path tab to give it its own facing (for example, follow the path on the way out, then face the centre while circling).",
+      "SymmetryCopies": "Symmetry copies",
+      "SymOne": "Each token playing this animation gets <strong>{count}</strong> copy running the same motion, rotated around the centre. Drag the slider: the map preview updates live, and tokens already playing gain or lose copies instantly.",
+      "SymMany": "Each token playing this animation gets <strong>{count}</strong> copies running the same motion, rotated around the centre. Drag the slider: the map preview updates live, and tokens already playing gain or lose copies instantly.",
+      "SymOneMirror": "Each token playing this animation gets <strong>{count}</strong> copy running the same motion, rotated and mirrored around the centre. Drag the slider: the map preview updates live, and tokens already playing gain or lose copies instantly.",
+      "SymManyMirror": "Each token playing this animation gets <strong>{count}</strong> copies running the same motion, rotated and mirrored around the centre. Drag the slider: the map preview updates live, and tokens already playing gain or lose copies instantly.",
+      "SymOff": "Raise the slider to copy this animation symmetrically around the token (×2 = the opposite side, ×3 = every 120°, … up to ×50).",
+      "MirrorHint": "Turns the mirror lines of the kaleidoscope",
+      "MirrorAngle": "Mirror angle",
+      "Around": "Around",
+      "AroundToken": "The token",
+      "AroundTokenHint": "Where each token starts.",
+      "AroundPath": "The path's centre",
+      "AroundPathHint": "Copies share the drawn shape (e.g. a ring).",
+      "AroundPoint": "A point",
+      "PickCentre": "Pick the centre on the map",
+      "SymPreviewHint": "Start of the original in green. Press <i class=\"fa-solid fa-ghost\" inert></i> Preview to watch every copy move on the map.",
+      "TheCopies": "The copies",
+      "CopiesHint": "Copies are real tokens created when the animation plays, so they can be targeted, damaged and tracked on their own. They follow the same motion, facing and height effects.",
+      "EachCopy": "Each copy is",
+      "Independent": "Independent (own HP)",
+      "Linked": "Linked to the actor",
+      "KeepCopies": "Keep copies after stopping",
+      "NoSpawn": "You don't have permission to create tokens, so copies won't appear when you play.",
+      "AssignedTokens": "Assigned tokens",
+      "AddSelected": "Add selected ({count})",
+      "OnlySelected": "Only selected",
+      "StopPickingHint": "Stop picking tokens on the map",
+      "DonePicking": "Done picking",
+      "ClickTokensHint": "Click tokens on the map to add or remove them, then press Done picking",
+      "ClickTokens": "Click tokens on map",
+      "Clear": "Clear",
+      "PendingToken": "<strong>{name}</strong> has no animation yet.",
+      "AssignTo": "Assign to {name}",
+      "NoTokens": "No tokens assigned. Assign tokens here, or just select tokens on the map and press <strong>Play</strong>. With no tokens assigned, Play uses the selection.",
+      "RotationLocked": "Rotation locked",
+      "PlayingOther": "Playing another animation",
+      "PlayToken": "Play on this token",
+      "Play": "Play",
+      "PauseResume": "Pause / resume",
+      "Pause": "Pause",
+      "StopHere": "Stop here",
+      "Stop": "Stop",
+      "StopReturn": "Stop and return to start",
+      "StopReturnLabel": "Stop and return",
+      "Show": "Show",
+      "Unassign": "Unassign",
+      "WhoCanPlay": "Who can play it",
+      "NoPlayers": "No players in this world yet.",
+      "AccessHint": "Players play it from the Token HUD of a token they own (route icon), at whatever they have targeted. The GM can always play everything.",
+      "ManyTokensHint": "The same animation can drive any number of tokens. Use <em>Relative to each token</em> (Motion tab) to make each token run its own copy from where it stands, or <em>Spread evenly</em> to space them out along a loop.",
+      "EditingTemplate": "Editing template {name}. Changes here stay on this scene until you save them."
+    },
+    "Facing": {
+      "LookAt": "Look at the",
+      "Among": "among",
+      "RangeHint": "Only consider tokens within this many squares. 0 = no limit.",
+      "Range": "Within (squares, 0 = any)",
+      "Group": "Group",
+      "AddRemove": "Click tokens to add / remove",
+      "HealthHint": "Wounds are read from each token's first resource bar (hit points in most systems).",
+      "NeverTargeted": "Hidden tokens and the animation's own symmetry copies are never targeted.",
+      "ArtFaces": "Token art faces",
+      "Opposite": "Face the opposite way",
+      "SmoothingHint": "Look-ahead distance in pixels. 0 = exact tangent (instant turns at sharp corners); higher values round off corners smoothly.",
+      "Smoothing": "Turn smoothing",
+      "TurnRateHint": "Maximum turning speed. 0 = turn instantly. Lower values make heads swing smoothly towards new targets.",
+      "TurnRate": "Max turn speed",
+      "SpinSpeed": "Spin speed",
+      "SpinHint": "Negative values spin counter-clockwise.",
+      "Angle": "Angle",
+      "TargetPoint": "Target point",
+      "TargetToken": "Target token",
+      "OffsetHint": "Added to the computed rotation",
+      "Offset": "Angle offset",
+      "Sway": "Sway (adds a gentle side-to-side wobble)",
+      "Amplitude": "Amplitude",
+      "Frequency": "Frequency"
+    },
+    "Category": {
+      "movement": "Movement",
+      "loops": "Loops & orbits",
+      "height": "Bounces & height",
+      "kaleidoscope": "Kaleidoscope",
+      "behaviour": "Behaviours",
+      "attacks": "Attacks",
+      "mine": "My templates"
+    },
+    "Builtin": {
+      "pace": {
+        "Name": "Pace back & forth",
+        "Description": "Walks a line and back, pausing at each end — sentries, caged beasts."
+      },
+      "zigzag": {
+        "Name": "Zig-zag charge",
+        "Description": "Darts forward in sharp zig-zags, then stops."
+      },
+      "serpent": {
+        "Name": "Serpentine",
+        "Description": "Slithers along a smooth S-curve and back."
+      },
+      "charge": {
+        "Name": "Charge & return",
+        "Description": "Rushes forward, pauses, and walks back to where it started."
+      },
+      "shake": {
+        "Name": "Shake / tremble",
+        "Description": "A fast tiny jitter in place — fear, cold, earthquakes, rage."
+      },
+      "circle": {
+        "Name": "Circle loop",
+        "Description": "Runs a circle that starts where the token stands, forever."
+      },
+      "orbit-face": {
+        "Name": "Orbit, facing inward",
+        "Description": "Circles while always facing the centre — guarding, stalking, a bodyguard."
+      },
+      "figure8": {
+        "Name": "Figure eight",
+        "Description": "A smooth infinity loop."
+      },
+      "square": {
+        "Name": "Square patrol",
+        "Description": "Walks the four sides of a square, turning at each corner."
+      },
+      "pendulum": {
+        "Name": "Pendulum swing",
+        "Description": "Swings along an arc and back, slowing at each end."
+      },
+      "wander": {
+        "Name": "Wander loop",
+        "Description": "Meanders around a smooth, irregular loop."
+      },
+      "spiral-out": {
+        "Name": "Spiral out",
+        "Description": "Unwinds outward in a widening spiral."
+      },
+      "spiral-in": {
+        "Name": "Spiral in",
+        "Description": "Circles inward, tighter and tighter."
+      },
+      "drop": {
+        "Name": "Drop & bounce",
+        "Description": "Falls from above, hits the floor and bounces to a stop — dropped loot, a thrown potion."
+      },
+      "roll": {
+        "Name": "Throw, bounce & roll",
+        "Description": "Thrown forward: lands, bounces lower and lower, and rolls to a stop."
+      },
+      "skip": {
+        "Name": "Stone skip",
+        "Description": "Skips across the ground like a stone on water, each hop shorter and lower."
+      },
+      "lob": {
+        "Name": "Lob / throw arc",
+        "Description": "One high arc from here to six squares away."
+      },
+      "hops": {
+        "Name": "Bunny hops",
+        "Description": "Hops along a line in small even jumps."
+      },
+      "hover": {
+        "Name": "Hover",
+        "Description": "Floats up and down in place — flying creatures, wisps, magic items."
+      },
+      "leap": {
+        "Name": "Leap & land",
+        "Description": "A big jump forward that lands with two small bounces."
+      },
+      "twin": {
+        "Name": "Twin orbit (×2)",
+        "Description": "A circle with a mirror twin on the opposite side — copies are real tokens."
+      },
+      "bloom": {
+        "Name": "Kaleidoscope bloom (×8)",
+        "Description": "Eight copies trace petals around the token, mirrored like a kaleidoscope."
+      },
+      "cyclone": {
+        "Name": "Cyclone (×6)",
+        "Description": "Six copies spiral outward together, then reset — a vortex of blades or birds."
+      },
+      "starburst": {
+        "Name": "Starburst (×12)",
+        "Description": "Twelve copies burst outward along straight rays and fly back."
+      },
+      "ring": {
+        "Name": "Orbiting ring (×5)",
+        "Description": "Five copies evenly spaced on one circle — a ring of guardians or floating blades."
+      },
+      "sentry": {
+        "Name": "Sentry (face nearest enemy)",
+        "Description": "Stands still and turns smoothly to watch the nearest enemy."
+      },
+      "patrol-watch": {
+        "Name": "Patrol & watch",
+        "Description": "Paces back and forth while keeping its eyes on the nearest enemy."
+      },
+      "vulture": {
+        "Name": "Vulture (circle the wounded)",
+        "Description": "Circles while staring at the most wounded enemy in sight."
+      },
+      "waltz": {
+        "Name": "Waltz (turn with the path)",
+        "Description": "Circles while turning with the curve, keeping its starting facing — a dancer, a turret, a spinning top."
+      },
+      "orbs": {
+        "Name": "Orbiting orbs (×3)",
+        "Description": "Three orbs circle the token you target, spinning, forever. Select the orb, target (T) who it circles."
+      },
+      "blade-storm": {
+        "Name": "Blade storm (×6)",
+        "Description": "Six whirling blades race around the targeted token — a blade barrier, a storm of daggers."
+      },
+      "shield-orbit": {
+        "Name": "Spinning shields (×4)",
+        "Description": "Four shields orbit close around the targeted token, always facing outward."
+      },
+      "orbit-strike": {
+        "Name": "Orbit & strike (×4)",
+        "Description": "Four orbs circle the first token you target twice, then dive at your other targets (or at it, if it is the only one)."
+      },
+      "hammer": {
+        "Name": "Homing hammer",
+        "Description": "Spins through the air at your target, following it if it dodges, and flies back to the thrower."
+      },
+      "hammer-barrage": {
+        "Name": "Hammer barrage (×3)",
+        "Description": "Three hammers fan out, each to one of your targets (or all at one), then return."
+      },
+      "boomerang": {
+        "Name": "Boomerang",
+        "Description": "A wide curving throw that loops around the target and back to the thrower."
+      },
+      "missiles": {
+        "Name": "Magic missiles (×3)",
+        "Description": "Three darts streak to your targets on curving paths, then reset to the caster."
+      },
+      "volley": {
+        "Name": "Arrow volley (×5)",
+        "Description": "Five arrows arc high and rain down on your targets."
+      },
+      "ricochet": {
+        "Name": "Ricochet chain",
+        "Description": "Bounces from target to target — up to three, in the order you targeted them — then flies home."
+      },
+      "fireball": {
+        "Name": "Lobbed fireball",
+        "Description": "A high lob that lands right on your target."
+      },
+      "meteor": {
+        "Name": "Meteor strike",
+        "Description": "Drops from the sky onto the target and bounces as it crashes down."
+      },
+      "dash": {
+        "Name": "Dash strike",
+        "Description": "Lunges to stop one square short of the target, pauses for the hit, then steps back."
+      },
+      "pounce": {
+        "Name": "Pounce",
+        "Description": "Leaps through the air and lands next to the target."
+      },
+      "shockwave": {
+        "Name": "Shockwave ring (×12)",
+        "Description": "Twelve shards burst outward in a ring, then reset — a nova, a war cry, an explosion."
+      }
+    },
+    "Template": {
+      "SaveTitle": "Save as template",
+      "SaveHint": "Save as a template (reuse on any scene, apply to any token)",
+      "SaveLabel": "Save as template",
+      "Name": "Name",
+      "Category": "Category",
+      "Description": "Description",
+      "DescriptionHint": "What does it do? When would you use it?",
+      "SaveNote": "Templates are stored in grid squares, so they fit any scene. Assigned tokens are not saved.",
+      "SaveButton": "Save template",
+      "Update": "Save to template",
+      "Unlink": "Unlink",
+      "UnlinkHint": "Stop linking this animation to the template"
     }
   }
 }

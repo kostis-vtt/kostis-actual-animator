@@ -1,6 +1,7 @@
 // Animation data model and persistence (scene flags + world library).
 
-import {FLAG_ANIMS, MODULE_ID, PALETTE, PERM_EDIT, PLAYER_LIMITS, RELAY_DELETE, RELAY_SAVE} from "./const.js";
+import {FLAG_ANIMS, MODULE_ID, PALETTE, PERM_EDIT, PLAYER_LIMITS, RELAY_DELETE, RELAY_SAVE, RELAY_TPL_DELETE, RELAY_TPL_IMPORT,
+  RELAY_TPL_SAVE, RELAY_TPL_UPDATE, loc, localized} from "./const.js";
 import {normalizeShape, transformShape, translateShape} from "./shapes.js";
 import {stepEndpoints} from "./timeline.js";
 import {BUILTIN_TEMPLATES, TEMPLATE_CATEGORIES} from "./templates.js";
@@ -115,7 +116,7 @@ export function defaultStep(shape, extra={}) {
 export function defaultAnimation(data={}) {
   return normalizeAnimation({
     id: newId(),
-    name: "New animation",
+    name: loc("KAA.Panel.NewAnimation"),
     color: PALETTE[Math.floor(Math.random() * PALETTE.length)],
     ...data
   });
@@ -182,12 +183,12 @@ export function normalizeStep(s) {
 }
 
 /** Who may play an animation (the GM always may; players only ever on tokens they own). */
-export const ACCESS_MODES = {
-  setting: "Players who own the token, if they may play animations",
-  owners: "Anyone who owns the token",
-  players: "Only the players chosen here (on tokens they own)",
-  gm: "Only the GM"
-};
+export const ACCESS_MODES = localized({
+  setting: "KAA.Choices.Access.setting",
+  owners: "KAA.Choices.Access.owners",
+  players: "KAA.Choices.Access.players",
+  gm: "KAA.Choices.Access.gm"
+});
 
 export function normalizeAccess(a) {
   return {
@@ -219,7 +220,7 @@ export function normalizeAnimation(a) {
   const m = {...defaultMotion(), ...(a.motion ?? {})};
   return {
     id: a.id || newId(),
-    name: String(a.name ?? "Animation").slice(0, 120) || "Animation",
+    name: String(a.name ?? loc("KAA.Panel.Unnamed")).slice(0, 120) || loc("KAA.Panel.Unnamed"),
     color: /^#[0-9a-f]{6}$/i.test(a.color ?? "") ? a.color : PALETTE[0],
     folder: String(a.folder ?? ""),
     sort: num(a.sort, 0),
@@ -517,6 +518,27 @@ function templateFrom(raw, gridSize) {
       description: String(raw.description ?? "").slice(0, 2000),
       anchorOrigin
     };
+  } catch(err) {
+    return null;
+  }
+}
+
+/** How many of the saved templates are a user's. */
+function ownedTemplates(lib, userId) {
+  return Object.values(lib).filter(t => t?.owner === userId).length;
+}
+
+/**
+ * A template a player imports, held to what players may save (null: too many steps or points). Templates are in grid
+ * squares: their shapes are kept within 100 squares.
+ */
+function limitTemplate(tpl, user) {
+  const squares = {dimensions: {size: 1, width: 0, height: 0}, tokens: new Map()};
+  try {
+    const held = limitForPlayer(tpl, {scene: squares, user});
+    const o = held.anchorOrigin;
+    if ( o ) held.anchorOrigin = {x: within(o.x, -100, 100), y: within(o.y, -100, 100)};
+    return held;
   } catch(err) {
     return null;
   }
@@ -955,7 +977,10 @@ export class Store {
   /*  Library (world-level templates)             */
   /* -------------------------------------------- */
 
-  /** User templates: raw entries keep their metadata (unit, category, description). */
+  /**
+   * User templates: raw entries keep their metadata (unit, category, description) and who saved them (`owner`; older
+   * templates have none: only the GM changes them).
+   */
   static library() {
     const lib = game.settings.get(MODULE_ID, "library") ?? {};
     return Object.values(lib).map(t => ({...normalizeAnimation(t), unit: t.unit, category: t.category ?? "mine",
@@ -963,49 +988,125 @@ export class Store {
   }
 
   /**
-   * Save an animation as a reusable template (stored in grid units).
+   * May a user add templates (save one, import a file)? GMs; with the hub, players allowed to draw animations (the
+   * GM's client saves them, as templates are a world setting). Without the hub, only GMs.
+   * @param {User} [user]
+   */
+  static canAddTemplates(user=game.user) {
+    return !!user && (!!user.isGM || mayEdit(user));
+  }
+
+  /**
+   * May a user change (update, delete) a saved template? GMs, any; players who may add templates, their own.
+   * Built-in templates, nobody.
+   * @param {object} tpl
+   * @param {User} [user]
+   */
+  static canEditTemplate(tpl, user=game.user) {
+    if ( !tpl || tpl.builtin || !user ) return false;
+    if ( user.isGM ) return true;
+    return !!tpl.owner && (tpl.owner === user.id) && mayEdit(user);
+  }
+
+  /** Tell a user who may not add templates why (the hub's permission, or only the GM). */
+  static #refuseTemplates() {
+    ui.notifications.warn(hubPermissions() ? "KAA.Warn.NoEditPermission" : "KAA.Warn.TemplatesGMOnly", {localize: true});
+    return null;
+  }
+
+  /** Ask the GM to do a player's template request (null if it didn't happen: the player is told why). */
+  static async #askGM(request, payload, errorKey, data={}) {
+    try {
+      return await hubRelay().call(request, payload);
+    } catch(err) {
+      console.warn(`${MODULE_ID} | The GM did not do "${request}"`, err);
+      ui.notifications.error(loc(errorKey, {...data, error: err.message}));
+      return null;
+    }
+  }
+
+  /** An animation as a template, in grid units. */
+  static #makeTemplate(anim, meta, scene, owner, id=newId()) {
+    const gridSize = scene?.dimensions?.size ?? 100;
+    const name = String(meta.name || anim.name || "").trim().slice(0, 120) || anim.name;
+    const tpl = toTemplate(normalizeAnimation(foundry.utils.deepClone(anim)), gridSize, {
+      name,
+      category: Object.hasOwn(TEMPLATE_CATEGORIES, meta.category) ? meta.category : "mine",
+      description: String(meta.description ?? "").slice(0, 2000),
+      anchorOrigin: anchorOriginOf(anim, scene, gridSize),
+      owner: owner ?? null
+    });
+    tpl.id = id;
+    tpl.templateId = null;
+    return tpl;
+  }
+
+  /**
+   * Save an animation as a reusable template (stored in grid units), as the user's. A player's goes through the GM
+   * (with the hub, when they may draw animations): it must be their own animation, on the scene they are viewing.
    * @param {object} anim
    * @param {object} [meta]   {name, category, description}
+   * @returns {Promise<object|null>}   The template
    */
   static async saveToLibrary(anim, meta={}, {scene}={}) {
     scene = this.scene(scene);
+    if ( !game.user.isGM ) {
+      if ( !this.canAddTemplates() ) return this.#refuseTemplates();
+      const {name, category, description} = meta;
+      return this.#askGM(RELAY_TPL_SAVE, {sceneId: scene?.id, animId: anim.id, meta: {name, category, description}},
+        "KAA.Error.NotSaved", {name: name || anim.name});
+    }
     const lib = foundry.utils.deepClone(game.settings.get(MODULE_ID, "library") ?? {});
-    const gridSize = scene?.dimensions?.size ?? 100;
-    const tpl = toTemplate(normalizeAnimation(foundry.utils.deepClone(anim)), gridSize, {
-      name: meta.name || anim.name,
-      category: meta.category || "mine",
-      description: meta.description ?? "",
-      anchorOrigin: anchorOriginOf(anim, scene, gridSize)
-    });
-    tpl.id = newId();
-    tpl.templateId = null;
+    const tpl = this.#makeTemplate(anim, meta, scene, game.user.id);
     lib[tpl.id] = tpl;
     await game.settings.set(MODULE_ID, "library", lib);
     return tpl;
   }
 
-  /** Overwrite a saved template with the current state of an animation (keeps its name, category and description). */
+  /**
+   * Overwrite a saved template with the current state of an animation (keeps its name, category, description and
+   * owner). A player may update their own templates (through the GM).
+   * @returns {Promise<object|null>}   The template
+   */
   static async updateTemplate(id, anim, {scene}={}) {
     scene = this.scene(scene);
+    if ( !game.user.isGM ) {
+      const old = this.library().find(t => t.id === id);
+      if ( !old ) return null;
+      if ( !this.canEditTemplate(old) ) {
+        ui.notifications.warn("KAA.Warn.NotYourTemplate", {localize: true});
+        return null;
+      }
+      return this.#askGM(RELAY_TPL_UPDATE, {sceneId: scene?.id, animId: anim.id, id}, "KAA.Error.NotSaved", {name: old.name});
+    }
     const lib = foundry.utils.deepClone(game.settings.get(MODULE_ID, "library") ?? {});
     const old = lib[id];
     if ( !old ) return null;
-    const gridSize = scene?.dimensions?.size ?? 100;
-    const tpl = toTemplate(normalizeAnimation(foundry.utils.deepClone(anim)), gridSize, {
-      name: old.name, category: old.category ?? "mine", description: old.description ?? "",
-      anchorOrigin: anchorOriginOf(anim, scene, gridSize)
-    });
-    tpl.id = id;
-    tpl.templateId = null;
-    lib[id] = tpl;
+    lib[id] = this.#makeTemplate(anim, {name: old.name, category: old.category, description: old.description}, scene,
+      old.owner, id);
     await game.settings.set(MODULE_ID, "library", lib);
-    return tpl;
+    return lib[id];
   }
 
+  /**
+   * Delete a saved template. A player may delete their own (through the GM).
+   * @returns {Promise<boolean>}   Whether it was deleted
+   */
   static async deleteFromLibrary(id) {
+    if ( !game.user.isGM ) {
+      const old = this.library().find(t => t.id === id);
+      if ( !old ) return false;
+      if ( !this.canEditTemplate(old) ) {
+        ui.notifications.warn("KAA.Warn.NotYourTemplate", {localize: true});
+        return false;
+      }
+      return !!(await this.#askGM(RELAY_TPL_DELETE, {id}, "KAA.Error.NotDeleted", {name: old.name}));
+    }
     const lib = foundry.utils.deepClone(game.settings.get(MODULE_ID, "library") ?? {});
+    if ( !lib[id] ) return false;
     delete lib[id];
     await game.settings.set(MODULE_ID, "library", lib);
+    return true;
   }
 
   /**
@@ -1021,25 +1122,44 @@ export class Store {
   }
 
   /**
-   * Add the templates of a file (a templates file, or an animation exported from the panel) to the saved templates.
-   * Each is checked and cleaned; one whose name is taken gets " (2)". GM only (templates are a world setting).
+   * Add the templates of a file (a templates file, or an animation exported from the panel) to the saved templates,
+   * as the user's. Each is checked and cleaned; one whose name is taken gets " (2)". A player's go through the GM
+   * (with the hub, when they may draw animations), held to what players may save.
    * @param {object|object[]} data      The file's parsed content
    * @param {object} [options]
    * @param {Scene} [options.scene]     Scene animations in the file are made scale-free at this scene's grid size
    * @returns {Promise<{added: number, renamed: number, skipped: number}|null>}
    */
   static async importTemplates(data, {scene}={}) {
-    if ( !game.user.isGM ) {
-      ui.notifications.warn("KAA.Warn.TemplatesGMOnly", {localize: true});
-      return null;
-    }
+    scene = this.scene(scene);
     const list = templatesIn(data);
+    if ( !game.user.isGM ) {
+      if ( !this.canAddTemplates() ) return this.#refuseTemplates();
+      if ( JSON.stringify(list).length > PLAYER_LIMITS.fileBytes ) {
+        ui.notifications.warn("KAA.Warn.TemplateFileTooBig", {localize: true});
+        return null;
+      }
+      return this.#askGM(RELAY_TPL_IMPORT, {sceneId: scene?.id, templates: list}, "KAA.Error.NotImported");
+    }
+    return this.#importInto(list, {gridSize: scene?.dimensions?.size ?? 100, owner: game.user.id});
+  }
+
+  /**
+   * Add templates to the library, as someone's.
+   * @param {object[]} list
+   * @param {object} options
+   * @param {number} options.gridSize    For scene animations in the list
+   * @param {string} options.owner
+   * @param {User} [options.player]      A player's: held to PLAYER_LIMITS (their count of templates, each one's size)
+   */
+  static async #importInto(list, {gridSize, owner, player}) {
     const lib = foundry.utils.deepClone(game.settings.get(MODULE_ID, "library") ?? {});
     const taken = new Set([...BUILTIN_TEMPLATES, ...Object.values(lib)].map(t => t?.name));
-    const gridSize = this.scene(scene)?.dimensions?.size ?? 100;
+    let room = player ? PLAYER_LIMITS.templates - ownedTemplates(lib, player.id) : Infinity;
     const result = {added: 0, renamed: 0, skipped: Math.max(0, list.length - IMPORT_MAX)};
     for ( const raw of list.slice(0, IMPORT_MAX) ) {
-      const tpl = templateFrom(raw, gridSize);
+      let tpl = (room > 0) && !(player && (JSON.stringify(raw ?? null).length > PLAYER_LIMITS.bytes)) ? templateFrom(raw, gridSize) : null;
+      if ( tpl && player ) tpl = limitTemplate(tpl, player);
       if ( !tpl ) {
         result.skipped++;
         continue;
@@ -1047,12 +1167,111 @@ export class Store {
       const name = uniqueName(tpl.name, taken);
       if ( name !== tpl.name ) result.renamed++;
       tpl.name = name;
+      tpl.owner = owner;
       taken.add(name);
       lib[tpl.id] = tpl;
       result.added++;
+      room--;
     }
     if ( result.added ) await game.settings.set(MODULE_ID, "library", lib);
     return result;
+  }
+
+  /** Check a player's template request on the GM: the asking player may draw animations (kaa.edit). */
+  static #assertTemplatePlayer(user) {
+    const perms = hubPermissions();
+    if ( !game.user.isGM || !user || !perms ) throw new Error(loc("KAA.Error.BadRequest"));
+    perms.permissions.assert(user, PERM_EDIT);
+  }
+
+  /** A player's own animation on the scene they are viewing, to make a template of (relay handlers, on the GM). */
+  static #playerAnimation(payload, user) {
+    const scene = this.#sceneFor(payload, user);
+    const anim = this.get(String(payload?.animId ?? ""), scene);
+    if ( !anim ) throw new Error(loc("KAA.Error.BadRequest"));
+    if ( !user.isGM && (anim.owner !== user.id) ) throw new Error(loc("KAA.Error.NotYours"));
+    // Held to what players may save (as it was when they saved it, unless the GM has changed it since)
+    if ( JSON.stringify(anim).length > PLAYER_LIMITS.bytes ) throw new Error(loc("KAA.Error.TooBig"));
+    return {scene, anim: limitForPlayer(foundry.utils.deepClone(anim), {prior: anim, scene, user})};
+  }
+
+  /** The template meta a player sent, cleaned. */
+  static #metaFrom(meta) {
+    meta = (meta && (typeof meta === "object")) ? meta : {};
+    return {name: String(meta.name ?? ""), category: String(meta.category ?? ""), description: String(meta.description ?? "")};
+  }
+
+  /**
+   * Save a player's own animation as their template (relay handler, on the active GM). They must be allowed to draw
+   * animations, the animation must be theirs, and they may have at most PLAYER_LIMITS.templates templates.
+   * @param {{sceneId: string, animId: string, meta: object}} payload
+   * @param {User} user
+   * @returns {Promise<object>}   The template
+   */
+  static async saveTemplateFor(payload, user) {
+    this.#assertTemplatePlayer(user);
+    const {scene, anim} = this.#playerAnimation(payload, user);
+    const lib = foundry.utils.deepClone(game.settings.get(MODULE_ID, "library") ?? {});
+    if ( ownedTemplates(lib, user.id) >= PLAYER_LIMITS.templates ) {
+      throw new Error(loc("KAA.Error.TooManyTemplates", {max: PLAYER_LIMITS.templates}));
+    }
+    const tpl = this.#makeTemplate(anim, this.#metaFrom(payload.meta), scene, user.id);
+    lib[tpl.id] = tpl;
+    await game.settings.set(MODULE_ID, "library", lib);
+    return tpl;
+  }
+
+  /**
+   * Update a player's own template from their own animation (relay handler, on the active GM).
+   * @param {{sceneId: string, animId: string, id: string}} payload
+   * @param {User} user
+   * @returns {Promise<object>}   The template
+   */
+  static async updateTemplateFor(payload, user) {
+    this.#assertTemplatePlayer(user);
+    const lib = foundry.utils.deepClone(game.settings.get(MODULE_ID, "library") ?? {});
+    const id = String(payload?.id ?? "");
+    const old = Object.hasOwn(lib, id) ? lib[id] : null;
+    if ( !old ) throw new Error(loc("KAA.Error.BadRequest"));
+    if ( old.owner !== user.id ) throw new Error(loc("KAA.Error.NotYourTemplate"));
+    const {scene, anim} = this.#playerAnimation(payload, user);
+    lib[id] = this.#makeTemplate(anim, {name: old.name, category: old.category, description: old.description}, scene,
+      user.id, id);
+    await game.settings.set(MODULE_ID, "library", lib);
+    return lib[id];
+  }
+
+  /**
+   * Delete a player's own template (relay handler, on the active GM).
+   * @param {{id: string}} payload
+   * @param {User} user
+   * @returns {Promise<boolean>}   Whether there was one to delete
+   */
+  static async deleteTemplateFor(payload, user) {
+    this.#assertTemplatePlayer(user);
+    const lib = foundry.utils.deepClone(game.settings.get(MODULE_ID, "library") ?? {});
+    const id = String(payload?.id ?? "");
+    if ( !Object.hasOwn(lib, id) ) return false;
+    if ( lib[id]?.owner !== user.id ) throw new Error(loc("KAA.Error.NotYourTemplate"));
+    delete lib[id];
+    await game.settings.set(MODULE_ID, "library", lib);
+    return true;
+  }
+
+  /**
+   * Import templates from a player's file as theirs (relay handler, on the active GM): each is checked, cleaned and
+   * held to what players may save; at most PLAYER_LIMITS.templates are theirs in all (the rest are skipped).
+   * @param {{sceneId: string, templates: object[]}} payload
+   * @param {User} user
+   * @returns {Promise<{added: number, renamed: number, skipped: number}>}
+   */
+  static async importTemplatesFor(payload, user) {
+    this.#assertTemplatePlayer(user);
+    const list = payload?.templates;
+    if ( !Array.isArray(list) ) throw new Error(loc("KAA.Error.BadRequest"));
+    if ( JSON.stringify(list).length > PLAYER_LIMITS.fileBytes ) throw new Error(loc("KAA.Error.TooBig"));
+    const gridSize = game.scenes.get(payload.sceneId)?.dimensions?.size ?? 100;
+    return this.#importInto(list, {gridSize, owner: user.id, player: user});
   }
 
   /**

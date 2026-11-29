@@ -1,6 +1,6 @@
 // Token HUD integration: a quick palette to play, pause and stop a token's animations.
 
-import {FLAG_PLAYBACK, MODULE_ID, MODULE_TITLE} from "./const.js";
+import {FLAG_PLAYBACK, MODULE_ID, MODULE_TITLE, loc} from "./const.js";
 import {Store, canPlay} from "./model.js";
 import {Playback} from "./playback.js";
 import {mayEdit} from "./family.js";
@@ -85,6 +85,9 @@ function esc(s) {
   return foundry.utils.escapeHTML(String(s ?? ""));
 }
 
+/** A HUD text (KAA.HUD.*), escaped for HTML. */
+const t = key => esc(loc(`KAA.HUD.${key}`));
+
 function paletteHTML(doc) {
   const pb = doc.getFlag(MODULE_ID, FLAG_PLAYBACK);
   const anims = Store.all(doc.parent);
@@ -94,20 +97,20 @@ function paletteHTML(doc) {
   const list = current && !assigned.includes(current) ? [current, ...assigned] : assigned;
   const rows = list.map(a => {
     const live = pb?.anim === a.id;
-    const state = live ? (pb.paused ? "paused" : "moving") : "";
+    const state = live ? loc(pb.paused ? "KAA.HUD.Paused" : "KAA.HUD.Moving") : "";
     return `<div class="kaa-hud-row" data-anim-id="${a.id}">
       <span class="kaa-hud-swatch" style="background:${a.color}"></span>
-      <span class="kaa-hud-name" title="${esc(a.name)}">${esc(a.name)}${state ? ` <span class="kaa-hud-live">· ${state}</span>` : ""}</span>
-      ${canPlay(a, doc) ? '<button type="button" data-kaa="play" title="Play" aria-label="Play"><i class="fa-solid fa-play" inert></i></button>' : ""}
-      ${live ? `<button type="button" data-kaa="pause" title="Pause / resume" aria-label="Pause or resume"><i class="fa-solid ${pb.paused ? "fa-play" : "fa-pause"}" inert></i></button>
-      <button type="button" data-kaa="stop" title="Stop here" aria-label="Stop here"><i class="fa-solid fa-stop" inert></i></button>
-      <button type="button" data-kaa="stop" data-mode="origin" title="Stop and return to start" aria-label="Stop and return to start"><i class="fa-solid fa-rotate-left" inert></i></button>` : ""}
+      <span class="kaa-hud-name" title="${esc(a.name)}">${esc(a.name)}${state ? ` <span class="kaa-hud-live">· ${esc(state)}</span>` : ""}</span>
+      ${canPlay(a, doc) ? `<button type="button" data-kaa="play" title="${t("Play")}" aria-label="${t("Play")}"><i class="fa-solid fa-play" inert></i></button>` : ""}
+      ${live ? `<button type="button" data-kaa="pause" title="${t("PauseResume")}" aria-label="${t("PauseResumeLabel")}"><i class="fa-solid ${pb.paused ? "fa-play" : "fa-pause"}" inert></i></button>
+      <button type="button" data-kaa="stop" title="${t("StopHere")}" aria-label="${t("StopHere")}"><i class="fa-solid fa-stop" inert></i></button>
+      <button type="button" data-kaa="stop" data-mode="origin" title="${t("StopReturn")}" aria-label="${t("StopReturn")}"><i class="fa-solid fa-rotate-left" inert></i></button>` : ""}
     </div>`;
   }).join("");
-  return `<div class="kaa-hud-title"><i class="fa-solid fa-route" inert></i> Animations</div>
-    ${rows || '<div class="kaa-hud-empty">No animation assigned to this token.</div>'}
+  return `<div class="kaa-hud-title"><i class="fa-solid fa-route" inert></i> ${t("Title")}</div>
+    ${rows || `<div class="kaa-hud-empty">${t("Empty")}</div>`}
     ${mayEdit() ? `<div class="kaa-hud-actions">
-      <button type="button" class="kaa-hud-open" data-kaa="templates"><i class="fa-solid fa-shapes" inert></i> Templates</button>
-      <button type="button" class="kaa-hud-open" data-kaa="open"><i class="fa-solid fa-sliders" inert></i> Animator</button>
+      <button type="button" class="kaa-hud-open" data-kaa="templates"><i class="fa-solid fa-shapes" inert></i> ${t("Templates")}</button>
+      <button type="button" class="kaa-hud-open" data-kaa="open"><i class="fa-solid fa-sliders" inert></i> ${t("Animator")}</button>
     </div>` : ""}`;
 }

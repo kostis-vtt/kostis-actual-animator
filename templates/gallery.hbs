@@ -2,7 +2,7 @@
   <aside class="kaa-gallery-side">
     <div class="kaa-search">
       <i class="fa-solid fa-magnifying-glass" inert></i>
-      <input type="search" name="search" value="{{search}}" placeholder="Search templates…" autocomplete="off" spellcheck="false">
+      <input type="search" name="search" value="{{search}}" placeholder="{{localize "KAA.Gallery.Search"}}" autocomplete="off" spellcheck="false">
     </div>
     <nav class="kaa-cat-list">
       {{#each categories}}
@@ -14,28 +14,28 @@
     <div class="kaa-gallery-target {{#if targets}}ready{{/if}}">
       <i class="fa-solid fa-users" inert></i>
       {{#if targets}}
-      <span>Apply to <strong>{{targets}}</strong> token{{#unless (eq targets 1)}}s{{/unless}}<br><span class="kaa-muted">{{targetNames}}</span></span>
+      <span>{{#if (eq targets 1)}}{{{localize "KAA.Gallery.ApplyToOne" count=targets}}}{{else}}{{{localize "KAA.Gallery.ApplyToMany" count=targets}}}{{/if}}<br><span class="kaa-muted">{{targetNames}}</span></span>
       {{else}}
-      <span class="kaa-muted">Select tokens on the map to apply templates in one click.</span>
+      <span class="kaa-muted">{{localize "KAA.Gallery.SelectToApply"}}</span>
       {{/if}}
     </div>
     <div class="kaa-gallery-target {{#if aimed}}ready{{/if}}">
       <i class="fa-solid fa-crosshairs" inert></i>
       {{#if aimed}}
-      <span>Aimed at <strong>{{aimed}}</strong> target{{#unless (eq aimed 1)}}s{{/unless}}<br><span class="kaa-muted">{{aimedNames}}</span></span>
+      <span>{{#if (eq aimed 1)}}{{{localize "KAA.Gallery.AimedOne" count=aimed}}}{{else}}{{{localize "KAA.Gallery.AimedMany" count=aimed}}}{{/if}}<br><span class="kaa-muted">{{aimedNames}}</span></span>
       {{else}}
-      <span class="kaa-muted">Attacks fly at the tokens you target (T). Orbits circle the first one.</span>
+      <span class="kaa-muted">{{localize "KAA.Gallery.AimHint"}}</span>
       {{/if}}
     </div>
     {{#unless canEdit}}
     <div class="kaa-gallery-target kaa-gallery-locked">
       <i class="fa-solid fa-lock" inert></i>
-      <span class="kaa-muted">{{#if scene}}{{lockedHint}}{{else}}Open a scene to add templates to it.{{/if}}</span>
+      <span class="kaa-muted">{{#if scene}}{{lockedHint}}{{else}}{{localize "KAA.Gallery.NoScene"}}{{/if}}</span>
     </div>
     {{/unless}}
     <div class="kaa-gallery-files">
       <button type="button" class="kaa-btn kaa-small" data-action="exportTemplates" {{#unless saved}}disabled{{/unless}} data-tooltip="{{#if saved}}{{localize "KAA.Gallery.ExportHint"}}{{else}}{{localize "KAA.Gallery.ExportNone"}}{{/if}}"><i class="fa-solid fa-file-export" inert></i> {{#if picked}}{{localize "KAA.Gallery.ExportPicked" count=picked}}{{else}}{{localize "KAA.Gallery.ExportAll"}}{{/if}}</button>
-      {{#if isGM}}<button type="button" class="kaa-btn kaa-small" data-action="importTemplates" data-tooltip="{{localize "KAA.Gallery.ImportHint"}}"><i class="fa-solid fa-file-import" inert></i> {{localize "KAA.Gallery.Import"}}</button>{{/if}}
+      {{#if canAdd}}<button type="button" class="kaa-btn kaa-small" data-action="importTemplates" data-tooltip="{{localize "KAA.Gallery.ImportHint"}}"><i class="fa-solid fa-file-import" inert></i> {{localize "KAA.Gallery.Import"}}</button>{{/if}}
     </div>
   </aside>
 
@@ -43,8 +43,8 @@
     {{#if empty}}
     <div class="kaa-empty">
       <i class="fa-solid fa-star" inert></i>
-      <p>No templates here yet.</p>
-      <p class="kaa-muted">Open an animation in the animator and press <i class="fa-solid fa-book-bookmark" inert></i> to save it as your own template.</p>
+      <p>{{localize "KAA.Gallery.Empty"}}</p>
+      <p class="kaa-muted">{{{localize "KAA.Gallery.EmptyHint"}}}</p>
     </div>
     {{/if}}
     {{#each cards}}
@@ -55,16 +55,17 @@
           <span class="kaa-drag-grip" data-tooltip="{{localize "KAA.Hotbar.DragTemplate"}}" aria-label="{{localize "KAA.Hotbar.DragTemplate"}}"><i class="fa-solid fa-grip-vertical" inert></i></span>
           <strong>{{name}}</strong>
           {{#if mine}}<button type="button" class="kaa-icon-btn {{#if picked}}active{{/if}}" data-action="pickTemplate" data-tooltip="{{#if picked}}{{localize "KAA.Gallery.Unpick"}}{{else}}{{localize "KAA.Gallery.Pick"}}{{/if}}" aria-label="{{localize "KAA.Gallery.Pick"}}" aria-pressed="{{#if picked}}true{{else}}false{{/if}}"><i class="fa-regular {{#if picked}}fa-square-check{{else}}fa-square{{/if}}" inert></i></button>{{/if}}
-          {{#if editable}}<button type="button" class="kaa-icon-btn kaa-danger" data-action="deleteTemplate" data-tooltip="Delete template" aria-label="Delete"><i class="fa-solid fa-trash" inert></i></button>{{/if}}
+          {{#if editable}}<button type="button" class="kaa-icon-btn kaa-danger" data-action="deleteTemplate" data-tooltip="{{localize "KAA.Gallery.DeleteTitle"}}" aria-label="{{localize "KAA.Gallery.Delete"}}"><i class="fa-solid fa-trash" inert></i></button>{{/if}}
         </header>
+        {{#if owner}}<p class="kaa-tpl-owner"><i class="fa-solid fa-user-pen" inert></i> {{owner}}</p>{{/if}}
         <p>{{description}}</p>
         <div class="kaa-badges">
           {{#each badges}}<span class="kaa-badge"><i class="{{icon}}" inert></i> {{label}}</span>{{/each}}
         </div>
       </div>
       <footer>
-        <button type="button" class="kaa-btn kaa-primary kaa-small" data-action="applyTemplate" {{#unless ../targets}}disabled{{/unless}} {{#unless ../canEdit}}disabled{{/unless}} data-tooltip="Add it to the scene, assign the selected tokens and play"><i class="fa-solid fa-play" inert></i> Apply</button>
-        <button type="button" class="kaa-btn kaa-small" data-action="editTemplate" {{#unless ../canEdit}}disabled{{/unless}} data-tooltip="{{#if editable}}Open this template in the editor; save your changes back to it from there{{else}}{{#if ../isGM}}Open an editable copy in the editor; save it as your own template from there{{else}}{{localize "KAA.Gallery.CustomizeHint"}}{{/if}}{{/if}}"><i class="fa-solid fa-pen" inert></i> {{#if editable}}Edit{{else}}Customize{{/if}}</button>
+        <button type="button" class="kaa-btn kaa-primary kaa-small" data-action="applyTemplate" {{#unless ../targets}}disabled{{/unless}} {{#unless ../canEdit}}disabled{{/unless}} data-tooltip="{{localize "KAA.Gallery.ApplyHint"}}"><i class="fa-solid fa-play" inert></i> {{localize "KAA.Gallery.Apply"}}</button>
+        <button type="button" class="kaa-btn kaa-small" data-action="editTemplate" {{#unless ../canEdit}}disabled{{/unless}} data-tooltip="{{#if editable}}{{localize "KAA.Gallery.EditHint"}}{{else}}{{#if ../canAdd}}{{localize "KAA.Gallery.CopyHint"}}{{else}}{{localize "KAA.Gallery.CustomizeHint"}}{{/if}}{{/if}}"><i class="fa-solid fa-pen" inert></i> {{#if editable}}{{localize "KAA.Gallery.Edit"}}{{else}}{{localize "KAA.Gallery.Customize"}}{{/if}}</button>
       </footer>
     </article>
     {{/each}}

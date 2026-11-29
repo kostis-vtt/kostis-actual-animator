@@ -1,10 +1,12 @@
 // Symmetry ("kaleidoscope") transforms: copy i of n is the original motion rotated (or mirrored) around a centre.
 // No Foundry dependencies (testable in Node).
 
-export const SYMMETRY_MODES = {
-  rotate: {label: "Radial", icon: "fa-solid fa-arrows-spin", hint: "Copies are rotated evenly around the centre (×2 = opposite side, ×3 = every 120°…)."},
-  mirror: {label: "Kaleidoscope", icon: "fa-solid fa-snowflake", hint: "Every other copy is a mirror image, like the slices of a kaleidoscope."}
-};
+import {localized} from "./const.js";
+
+export const SYMMETRY_MODES = localized({
+  rotate: {label: "KAA.Choices.Symmetry.rotate.Label", icon: "fa-solid fa-arrows-spin", hint: "KAA.Choices.Symmetry.rotate.Hint"},
+  mirror: {label: "KAA.Choices.Symmetry.mirror.Label", icon: "fa-solid fa-snowflake", hint: "KAA.Choices.Symmetry.mirror.Hint"}
+});
 
 const RAD = Math.PI / 180;
 

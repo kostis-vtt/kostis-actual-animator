@@ -5,6 +5,14 @@ const {PathLUT, dist} = await imp("geometry.js");
 const {buildShape, makeNode, shapeToPath} = await imp("shapes.js");
 const {compileTimeline} = await imp("timeline.js");
 
+// The real English (lang/en.json), as Foundry's game.i18n.localize / format
+const {readFileSync} = await import("node:fs");
+const LANG = JSON.parse(readFileSync(fileURLToPath(new URL("../lang/en.json", import.meta.url)), "utf8"));
+function LOC(key, data) {
+  const t = String(key).split(".").reduce((o, p) => o?.[p], LANG);
+  const text = typeof t === "string" ? t : key;
+  return data ? text.replace(/{[^}]+}/g, m => data[m.slice(1, -1)]) : text;
+}
 let fails = 0;
 const ok = (cond, msg) => { if ( !cond ) { fails++; console.log("FAIL:", msg); } else console.log("ok  :", msg); };
 const near = (a, b, tol) => Math.abs(a - b) <= tol;
@@ -267,7 +275,7 @@ const dims = {size: 100, distance: 5};
 {
   let n = 0;
   globalThis.foundry ??= {utils: {deepClone: o => structuredClone(o), randomID: () => `id${String(++n).padStart(14, "0")}`}};
-  globalThis.game ??= {i18n: {format: (k, d) => `${k} ${JSON.stringify(d ?? {})}`, localize: k => k}, user: {id: "p1", isGM: false},
+  globalThis.game ??= {i18n: {format: LOC, localize: LOC}, user: {id: "p1", isGM: false},
     settings: {get: () => false}, modules: {get: () => null}};
   const {PLAYER_LIMITS} = await imp("const.js");
   const {limitForPlayer, normalizeAnimation, uniqueName} = await imp("model.js");
@@ -293,12 +301,14 @@ const dims = {size: 100, distance: 5};
   const kept = limitForPlayer(normalizeAnimation({id: "b", tokens: ["npc"], steps: []}), {prior: {tokens: ["npc"], access: {mode: "gm"}}, scene, user: player});
   ok(kept.tokens.join() === "npc" && kept.access.mode === "gm", "(tokens the GM assigned and the GM's access stay)");
   const tooMany = (anim, re) => { try { limitForPlayer(anim, {scene, user: player}); return false; } catch(err) { return re.test(err.message); } };
+  // (the message as lang/en.json words it, up to its first {value})
+  const says = key => new RegExp(`^${LOC(key).split("{")[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
   const pt = {shape: {type: "point", x: 0, y: 0}};
-  ok(tooMany(normalizeAnimation({steps: Array.from({length: PLAYER_LIMITS.steps + 1}, () => pt)}), /TooManySteps/),
+  ok(tooMany(normalizeAnimation({steps: Array.from({length: PLAYER_LIMITS.steps + 1}, () => pt)}), says("KAA.Error.TooManySteps")),
     `more than ${PLAYER_LIMITS.steps} steps is refused`);
   const nodes = k => ({shape: {type: "path", nodes: Array.from({length: k}, (_v, i) => ({x: i, y: 0}))}});
-  ok(tooMany(normalizeAnimation({steps: [nodes(PLAYER_LIMITS.nodes + 1)]}), /TooManyNodes/)
-    && tooMany(normalizeAnimation({steps: Array.from({length: 6}, () => nodes(PLAYER_LIMITS.nodes))}), /TooManyNodes/)
+  ok(tooMany(normalizeAnimation({steps: [nodes(PLAYER_LIMITS.nodes + 1)]}), says("KAA.Error.TooManyNodes"))
+    && tooMany(normalizeAnimation({steps: Array.from({length: 6}, () => nodes(PLAYER_LIMITS.nodes))}), says("KAA.Error.TooManyNodes"))
     && !tooMany(normalizeAnimation({steps: [nodes(PLAYER_LIMITS.nodes)]}), /./), "too many points in a path (or in all of them) is refused");
 
   const taken = new Set(["Orbit", "Orbit (2)", "Lap"]);
@@ -314,6 +324,28 @@ const dims = {size: 100, distance: 5};
   ok(compiles && /KAA\.play\(/.test(ma.command) && ma.command.includes('"abc"') && /KAA\.applyTemplate\(/.test(mt.command)
     && mt.command.includes('"builtin-orbit"'), "hotbar macros are valid scripts that play the animation / apply the template (any name)");
   ok(macroFor({type: "Item", uuid: "x"}) === null && macroFor({type: "KAA.Animation"}) === null, "other drops make no macro");
+}
+
+// --- 1.6.0: texts come from lang/en.json, read when they are shown (Foundry loads its languages after the scripts)
+{
+  const {loc, localized, SHAPE_TYPES} = await imp("const.js");
+  const {BUILTIN_TEMPLATES, TEMPLATE_CATEGORIES} = await imp("templates.js");
+  const i18n = globalThis.game.i18n;
+  const table = localized({a: {label: "KAA.Gallery.Apply", icon: "x"}, b: "KAA.Gallery.Edit", c: {label: "Plain"}});
+  ok(table.a.label === "Apply" && table.b === "Edit" && table.c.label === "Plain" && table.a.icon === "x"
+    && JSON.stringify(table) === JSON.stringify({a: {label: "Apply", icon: "x"}, b: "Edit", c: {label: "Plain"}}),
+    "a table of choices holds lang keys and reads as their texts (copies and JSON get the texts)");
+  globalThis.game.i18n = {localize: k => `[${k}]`, format: (k, d) => `[${k} ${d.n}]`};
+  const later = table.a.label;
+  globalThis.game.i18n = undefined;
+  const early = loc("KAA.Gallery.Apply");
+  globalThis.game.i18n = i18n;
+  ok(later === "[KAA.Gallery.Apply]" && early === "KAA.Gallery.Apply" && loc("KAA.Gallery.ExportPicked", {count: 3}) === "Export 3",
+    "texts are looked up when read, in the language loaded then (the key itself before any is), values filled in");
+  ok(BUILTIN_TEMPLATES.every(t => !/^KAA\./.test(t.name) && !/^KAA\./.test(t.description) && t.description.length > 10)
+    && BUILTIN_TEMPLATES.find(t => t.id === "builtin-pace").name === "Pace back & forth"
+    && TEMPLATE_CATEGORIES.loops.label === "Loops & orbits" && SHAPE_TYPES.path.label === "Curve / Line",
+    "built-in templates, categories and shape names read in English from lang/en.json (wording unchanged)");
 }
 
 console.log(fails ? `\n${fails} FAILURE(S)` : "\nALL PASSED");

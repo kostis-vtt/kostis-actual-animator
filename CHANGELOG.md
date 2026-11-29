@@ -20,7 +20,8 @@ The module got its own repository at version 1.4.0; the entries before it are su
   redraws once when the selection changes, not once per token.
 - The animator's own token updates carry the hub's "not for Ctrl+Z" option; with the hub, its guard keeps them out of
   the history (the animator still guards them itself without the hub).
-- For other modules: `sceneFlags` (their scene flags, written in the same update as an animation) on create, update
+- For other modules: `KAA.poseAt(token)` (where a playing token is now, also on a scene this client isn't showing);
+  `sceneFlags` (their scene flags, written in the same update as an animation) on create, update
   and delete; API changes are not family history steps. `KAA.draw(anim, tool, {panel: false, onDone})` edits on the
   map without opening the panel, and says when the edit ends (`onDone`, and the hook `kostis-actual-animator.editDone`).
 - *Pick on map* closes the panel while you click on the map (it was minimized, which in Foundry v14 is a blank bar)
@@ -51,7 +52,15 @@ The module got its own repository at version 1.4.0; the entries before it are su
   permission back, the player's panel closes. Without the hub nothing changes (only the GM draws). The Enter key that
   finishes a path now works for those players too.
 - Template files: the gallery's *Export all* saves your templates to a `.json` file (tick templates to export only
-  those), and *Import* (GM only) adds the templates of a file, checked first. A name already taken gets " (2)".
+  those), and *Import* adds the templates of a file, checked first. A name already taken gets " (2)".
+- Players' templates, with the hub: a saved template remembers who saved or imported it, and its card says whose it
+  is (older templates are the GM's). Players allowed to draw save the animation they're editing as a template, update
+  and delete their own, and import template files (each template becomes theirs). The GM's client saves them after
+  checking them: the permission, that the template and the animation are theirs, at most 50 templates each, each as
+  big as one of their animations may be. The panel and the gallery offer these only where you may use them. The GM
+  can still do everything. Without the hub nothing changes (only the GM).
+- Every text the animator shows is now in `lang/en.json`, so the animator can be translated (the English is
+  unchanged). Translations are welcome.
 - Hotbar macros: drag an animation from the panel's list, or a template card from the gallery, onto the macro hotbar.
   The macro plays it (or applies the template) on the selected tokens. `KAA.selectedTokens()` gives the tokens they use.
 

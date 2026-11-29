@@ -1,14 +1,16 @@
 // Height profiles ("lift"): vertical motion layered on top of a step's path — arcs, hops, drop-and-bounce,
 // stone skipping and hovering. Heights are in grid squares. No Foundry dependencies (testable in Node).
 
-export const LIFT_MODES = {
-  none: {label: "Flat", icon: "fa-solid fa-minus", hint: "Stays on the ground."},
-  arc: {label: "Arc", icon: "fa-solid fa-bezier-curve", hint: "One thrown arc over the whole step — a lob, a leap, a jump."},
-  hops: {label: "Hops", icon: "fa-solid fa-paw", hint: "Equal hops all along the step (bunny hops, a skipping goblin)."},
-  bounce: {label: "Drop & bounce", icon: "fa-solid fa-basketball", hint: "Falls from the height, hits the floor and bounces lower and lower until it settles."},
-  skip: {label: "Skip", icon: "fa-solid fa-water", hint: "Like a stone skipping on water: each hop shorter and lower than the last."},
-  bob: {label: "Hover", icon: "fa-solid fa-feather", hint: "Floats gently up and down (flying creatures, wisps, magic items)."}
-};
+import {localized} from "./const.js";
+
+export const LIFT_MODES = localized({
+  none: {label: "KAA.Choices.Lift.none.Label", icon: "fa-solid fa-minus", hint: "KAA.Choices.Lift.none.Hint"},
+  arc: {label: "KAA.Choices.Lift.arc.Label", icon: "fa-solid fa-bezier-curve", hint: "KAA.Choices.Lift.arc.Hint"},
+  hops: {label: "KAA.Choices.Lift.hops.Label", icon: "fa-solid fa-paw", hint: "KAA.Choices.Lift.hops.Hint"},
+  bounce: {label: "KAA.Choices.Lift.bounce.Label", icon: "fa-solid fa-basketball", hint: "KAA.Choices.Lift.bounce.Hint"},
+  skip: {label: "KAA.Choices.Lift.skip.Label", icon: "fa-solid fa-water", hint: "KAA.Choices.Lift.skip.Hint"},
+  bob: {label: "KAA.Choices.Lift.bob.Label", icon: "fa-solid fa-feather", hint: "KAA.Choices.Lift.bob.Hint"}
+});
 
 /**
  * Split a height profile into hop segments. Each segment has a height and a relative length; physically, a

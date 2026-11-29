@@ -166,7 +166,9 @@ Save any animation as **your own template** (book icon in the panel header). Tem
 - Apply and Edit need permission to change the scene (normally the GM), or with the hub the permission to draw animations: when you don't have it, the gallery says so.
 - **Hotbar**: drag a card (the grip next to its name) onto the macro hotbar. The macro applies the template to the selected tokens and plays it.
 
-**Template files**: *Export all* saves your templates to a `.json` file, to keep or to take to another world. Tick the box next to a template's name to export only the ticked ones (the button then says *Export 2*, and so on). *Import* (GM only) asks for a file and adds its templates under *My templates*. Each one is checked first: anything that isn't a template is skipped, and a name that is already taken gets " (2)". An animation exported from the panel can be imported as a template too.
+**Template files**: *Export all* saves your templates to a `.json` file, to keep or to take to another world. Tick the box next to a template's name to export only the ticked ones (the button then says *Export 2*, and so on). *Import* asks for a file and adds its templates under *My templates*. Each one is checked first: anything that isn't a template is skipped, and a name that is already taken gets " (2)". An animation exported from the panel can be imported as a template too.
+
+**Whose templates are**: each saved template remembers who saved or imported it, and its card says so (*Saved by …*). Templates saved before 1.6.0 are the GM's. The GM saves, imports, changes and deletes any template. Without the hub, only the GM does. With the hub, players allowed to draw animations (see [Permissions](#permissions)) have **their own templates**: they save the animation they're editing as a template, update and delete their own, and import template files (each template becomes theirs). The panel and the gallery offer *Save as template*, *Save to template*, *Delete* and *Import* only where you may use them. Templates are a world setting, so the GM's client saves a player's, after checking them: a player has at most 50 templates, each as big as one of their animations may be (40 steps, 400 points in a path).
 - Relative animations show faint outlines where each assigned token will actually run them, and **Move path to token** brings the drawn path to the token.
 
 ## Transform
@@ -184,7 +186,7 @@ Without the *Kostis's Flying Paths* hub, the animator is the GM's: only the GM o
 With the hub (1.4.0 or later), the GM decides on the hub's Permissions page: **Configure Settings → Kostis's Flying Paths → Who may do what**, or **Who may do what** in the family launcher. For each permission, pick who may (players, trusted players, assistant GMs, or only the GM), and give any player their own yes or no. GMs may always do everything.
 
 - **Play animations on their tokens**: players play, pause and stop animations on tokens they own, from the Token HUD, the panel or a hotbar macro. It starts as the world setting *Players can play animations* says. Each animation's *Who can play it* (Tokens tab) still applies on top.
-- **Draw and change their own animations**: players get the animator's controls and panel, in a *My animations* view. They see only the animations they made, and can create new ones, draw with every tool, change all their settings, apply and customize templates, duplicate and delete their own. Undo, Ctrl+Z and History work for their changes. The GM sees and changes everything. Only the GM chooses who else may play a player's animation and saves or changes templates. It starts as only the GM.
+- **Draw and change their own animations**: players get the animator's controls and panel, in a *My animations* view. They see only the animations they made, and can create new ones, draw with every tool, change all their settings, apply and customize templates, save their own templates, duplicate and delete their own. Undo, Ctrl+Z and History work for their changes. The GM sees and changes everything. Only the GM chooses who else may play a player's animation, and changes other people's templates. It starts as only the GM.
 
 Players may not write a scene's data, so the GM's client saves their animations: **a GM must be connected** while they draw. The GM's client checks every change: the player must have the permission and own the animation, and an animation of theirs may have at most 40 steps, 400 points in a path (2000 in all) and 12 kaleidoscope copies (the token included). Shapes are kept within reach of the scene, and they can only add tokens they own.
 
@@ -254,6 +256,10 @@ What this means in practice:
 - Height is visual: the stored elevation and scale never change, so nothing is left lifted after a stop.
 - The module's own bookkeeping (starting, pausing, stopping, spawning and removing copies) is kept out of Ctrl+Z, so undo only reverts your own token moves. In the animator tools, Ctrl+Z undoes path edits.
 - Copies deleted on purpose (for example, destroyed in combat) never come back. Any copy that ends up without a running original is cleaned up by the GM automatically.
+
+## Translations
+
+Every text the animator shows is in `lang/en.json`. Translations are welcome: copy it to `lang/<language>.json`, translate the texts (keep the keys and the `{values}`), and send it as a pull request or in [Discussions](https://github.com/kostis-vtt/kostis-actual-animator/discussions).
 
 ## Support
 
