@@ -1,7 +1,8 @@
 // Playback control. A token's playback is stored in a token flag; every client derives the exact pose from it.
 // Only the "authority" client writes the final resting position back to the database.
 
-import {FLAG_PLAYBACK, MODULE_ID, own} from "./const.js";
+import {FLAG_PLAYBACK, MODULE_ID, RELAY_COPIES, own} from "./const.js";
+import {hub} from "./family.js";
 import {facingFor, DEL, REPLACE, aimTargets, canPlay, needsTargets, newId, Store, symmetryCenterFor} from "./model.js";
 import {compileTimeline, copyArc, homingCurve} from "./timeline.js";
 import {artOffset, facingRotation} from "./facing.js";
@@ -754,7 +755,41 @@ export class Playback {
     }
 
     // Spawning shares a queue with live symmetry updates, so a pending update can't add the same copies again
-    return this.#serial(() => this.#start(scene, anim, docs, {rate, now, t0, centers, poses, delays, phases, snap}));
+    const started = await this.#serial(() => this.#start(scene, anim, docs, {rate, now, t0, centers, poses, delays, phases, snap}));
+    // Not allowed to create tokens (a trusted player): the GM makes the copies, or we say why there are none
+    if ( (anim.symmetry.count > 1) && !game.user.can("TOKEN_CREATE") && started?.length ) await this.#askForCopies(scene, started);
+    return started;
+  }
+
+  /** Have the active GM make the symmetry copies of tokens this user started (through the hub's relay). */
+  static async #askForCopies(scene, docs) {
+    const relay = hub()?.relay;
+    if ( (typeof relay?.call === "function") && game.users.activeGM ) {
+      try {
+        if ( await relay.call(RELAY_COPIES, {sceneId: scene.id, tokenIds: docs.map(d => d.id)}) ) return;
+      } catch(err) {
+        console.warn(`${MODULE_ID} | The GM could not make the symmetry copies`, err);
+      }
+    }
+    ui.notifications.warn("KAA.Warn.NoCopies", {localize: true});
+  }
+
+  /**
+   * Make the symmetry copies of tokens a player started (relay handler, on the active GM). Only for tokens that
+   * player may move and that are playing.
+   * @param {{sceneId: string, tokenIds: string[]}} payload
+   * @param {User} user   Who asked
+   */
+  static async copiesFor({sceneId, tokenIds}={}, user) {
+    const scene = game.scenes.get(sceneId);
+    if ( !scene || !game.user.isGM || !user ) return false;
+    const allowed = (tokenIds ?? []).some(id => {
+      const doc = scene.tokens.get(id);
+      return !!doc?.getFlag(MODULE_ID, FLAG_PLAYBACK) && doc.canUserModify(user, "update");
+    });
+    if ( !allowed ) throw new Error(`${user.name} may not move these tokens`);
+    await this.reconcileSymmetry(scene);
+    return true;
   }
 
   /** Second half of play(): write playbacks and create symmetry copies. */
@@ -792,7 +827,6 @@ export class Playback {
     if ( staleIds.length ) await scene.deleteEmbeddedDocuments("Token", staleIds, own({despawn: true}));
     await scene.updateEmbeddedDocuments("Token", updates, own({play: true}));
     if ( creates.length ) await scene.createEmbeddedDocuments("Token", creates, own({spawn: true}));
-    if ( (symN > 1) && !canSpawn ) ui.notifications.warn("KAA.Warn.NoCopies", {localize: true});
     Hooks.callAll(`${MODULE_ID}.started`, scene, anim, docs);
     return docs;
   }

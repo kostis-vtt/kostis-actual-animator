@@ -1,6 +1,6 @@
 // Kostis's Actual Animator — entry point.
 
-import {FLAG_PLAYBACK, HUB_ID, LAYER_NAME, MODULE_ID, OPT_KEY} from "./const.js";
+import {FLAG_PLAYBACK, LAYER_NAME, MODULE_ID, OPT_KEY, RELAY_COPIES} from "./const.js";
 import {KaaLayer} from "./layer.js";
 import {Runner} from "./runner.js";
 import {FLAG_COPY, Playback, resolveTokens, tokenPivot} from "./playback.js";
@@ -13,7 +13,7 @@ import {compileTimeline} from "./timeline.js";
 import {TemplateGallery, openTemplateInEditor, placeTemplate} from "./gallery.js";
 import {BUILTIN_TEMPLATES} from "./templates.js";
 import {animationTrack, trackOffset} from "./track.js";
-import {selectedTokens} from "./family.js";
+import {hub, selectedTokens} from "./family.js";
 
 const TPL = `modules/${MODULE_ID}/templates`;
 
@@ -84,15 +84,28 @@ const API = {
     return trackOffset(a, doc.getFlag(MODULE_ID, FLAG_PLAYBACK), tokenPivot(doc));
   },
   /**
-   * Start drawing on an animation with one of the animator's tools.
+   * Start drawing on an animation with one of the animator's tools. Editing ends when the user leaves the animator's
+   * controls (the guide's Done button, another control, another scene): `onDone` is called then, and the hook
+   * `kostis-actual-animator.editDone` fires with {animId, tool}, so the caller can open its own window again.
    * @param {string|object} anim
    * @param {string} [tool="pen"]   pen, freehand, ellipse, rect, polygon, spiral, wave, figure8, point or edit
+   * @param {object} [options]
+   * @param {boolean} [options.panel=true]      Open the animator panel (false: only the map tools)
+   * @param {Function} [options.onDone]         Called with {animId, tool} when editing ends
+   * @example KAA.draw(animId, "edit", {panel: false, onDone: () => myWindow.render({force: true})})
    */
-  draw: (anim, tool="pen") => {
+  draw: (anim, tool="pen", {panel=true, onDone}={}) => {
     const id = typeof anim === "object" ? anim.id : anim;
     const name = tool.startsWith("kaa") ? tool : `kaa${tool[0].toUpperCase()}${tool.slice(1)}`;
-    AnimatorPanel.open({animId: id, tab: "path"});
-    if ( canvas.ready ) ui.controls.activate({control: LAYER_NAME, tool: name});
+    if ( panel ) AnimatorPanel.open({animId: id, tab: "path"});
+    else {
+      // Its first shape selected, so its points can be dragged straight away
+      const a = Store.get(id);
+      Editor.select(id, name === "kaaEdit" ? (a?.steps.find(s => s.shape.type !== "homing")?.id ?? null) : null);
+    }
+    if ( !canvas.ready ) return;
+    ui.controls.activate({control: LAYER_NAME, tool: name});
+    Editor.startSession({animId: id, tool: name.slice(3).toLowerCase(), onDone});
   },
   /** Delete an animation (its tokens stop where they are). Options: `scene`, `sceneFlags`. Nothing to undo. */
   deleteAnimation: async (id, options={}) => {
@@ -181,12 +194,16 @@ Hooks.once("kostisFlyingPaths.register", kfp => {
   kfp.registerSubmodule({
     id: MODULE_ID,
     open: () => API.openPanel(),
+    // The panel is for the GM: players aren't offered it
+    canOpen: () => game.user.isGM,
     actions: [
-      {label: "Templates", icon: "fa-solid fa-shapes", run: () => API.openTemplates()},
+      {label: "Templates", icon: "fa-solid fa-shapes", visible: () => game.user.isGM || Store.canEdit(), run: () => API.openTemplates()},
       {label: "Draw a path", icon: "fa-solid fa-pen-nib", visible: () => game.user.isGM,
         run: () => ui.controls.activate({control: LAYER_NAME, tool: "kaaPen"})}
     ]
   });
+  // A trusted player's symmetry copies are made by the GM (players may not be allowed to create tokens)
+  kfp.relay?.register?.(RELAY_COPIES, (payload, user) => Playback.copiesFor(payload, user));
 });
 
 /* -------------------------------------------- */
@@ -200,7 +217,7 @@ Hooks.once("init", () => {
   CONFIG.Canvas.layers[LAYER_NAME] = {layerClass: KaaLayer, group: "interface"};
 
   foundry.applications.handlebars.loadTemplates({"kaa-facing": `${TPL}/facing.hbs`});
-  foundry.applications.handlebars.loadTemplates([`${TPL}/sidebar.hbs`, `${TPL}/editor.hbs`, `${TPL}/transport.hbs`,
+  foundry.applications.handlebars.loadTemplates([`${TPL}/bar.hbs`, `${TPL}/sidebar.hbs`, `${TPL}/editor.hbs`, `${TPL}/transport.hbs`,
     `${TPL}/gallery.hbs`]);
 
   const module = game.modules.get(MODULE_ID);
@@ -308,15 +325,9 @@ function registerKeybindings() {
 function patchTokenUpdate() {
   // Our own token operations (starting, pausing, committing, spawning and removing copies) are bookkeeping, not
   // user edits: keep them out of the token layer's Ctrl+Z history, or undo would replay them and resurrect copies.
-  // They carry the hub's kfpNoHistory option, which the hub's own guard honours; without the hub, guard them here.
-  if ( !game.modules.get(HUB_ID)?.active ) {
-    const TokenLayer = CONFIG.Canvas.layers.tokens?.layerClass ?? foundry.canvas.layers.TokenLayer;
-    const originalStore = TokenLayer.prototype.storeHistory;
-    TokenLayer.prototype.storeHistory = function(type, data, options) {
-      if ( options?.[OPT_KEY] ) return;
-      return originalStore.call(this, type, data, options);
-    };
-  }
+  // They carry the hub's kfpNoHistory option, which the hub's own guard honours. Without a hub that guards (none, or
+  // one too old to have the guard), guard them here.
+  if ( !hub()?.NO_HISTORY ) guardTokenHistory();
 
   const afterRefreshPosition = function() {
     const rise = Runner.riseOf(this);
@@ -360,6 +371,23 @@ function patchTokenUpdate() {
   };
 }
 
+/** Keep the animator's own token operations out of the token layer's Ctrl+Z history (through libWrapper if active). */
+function guardTokenHistory() {
+  if ( globalThis.libWrapper && game.modules.get("lib-wrapper")?.active ) {
+    libWrapper.register(MODULE_ID, "foundry.canvas.layers.TokenLayer.prototype.storeHistory", function(wrapped, type, data, options) {
+      if ( options?.[OPT_KEY] ) return;
+      return wrapped(type, data, options);
+    }, "MIXED");
+    return;
+  }
+  const TokenLayer = CONFIG.Canvas.layers.tokens?.layerClass ?? foundry.canvas.layers.TokenLayer;
+  const originalStore = TokenLayer.prototype.storeHistory;
+  TokenLayer.prototype.storeHistory = function(type, data, options) {
+    if ( options?.[OPT_KEY] ) return;
+    return originalStore.call(this, type, data, options);
+  };
+}
+
 /* -------------------------------------------- */
 /*  Canvas lifecycle                            */
 /* -------------------------------------------- */
@@ -377,6 +405,9 @@ Hooks.on("canvasReady", () => {
 
 Hooks.on("canvasTearDown", () => {
   Runner.deactivate();
+  // Leaving the scene ends a pick (the panel comes back) and an edit started with KAA.draw
+  if ( Editor.picking ) Editor.setPicking(null);
+  Editor.endSession();
 });
 
 Hooks.on("canvasPan", (_canvas, view) => {

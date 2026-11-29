@@ -206,6 +206,7 @@ export class Runner {
     if ( !g || g.destroyed ) {
       const Cls = foundry.canvas.primary?.PrimaryGraphics ?? PIXI.Graphics;
       g = entry.shadow = new Cls();
+      entry.shadowSize = null;
       g.sortLayer = SHADOW_SORT_LAYER;
       g.eventMode = "none";
       canvas.primary.addChild(g);
@@ -213,12 +214,19 @@ export class Runner {
     const doc = token.document;
     const {width, height} = doc.getSize();
     const pivot = tokenPivot(doc);
+    // Drawn once (again only if the token's size changes); each frame only scales and fades it
+    const size = `${width}x${height}`;
+    if ( entry.shadowSize !== size ) {
+      entry.shadowSize = size;
+      g.clear();
+      g.beginFill(0x000000, 0.42);
+      g.drawEllipse(0, 0, (width / 2) * 0.82, (height / 2) * 0.5);
+      g.endFill();
+    }
     // The shadow stays on the ground: it shrinks and fades as the token rises
     const fade = 1 / (1 + (z * 0.6));
-    g.clear();
-    g.beginFill(0x000000, 0.42 * fade);
-    g.drawEllipse(0, 0, (width / 2) * 0.82 * fade, (height / 2) * 0.5 * fade);
-    g.endFill();
+    g.scale.set(fade, fade);
+    g.alpha = fade;
     g.position.set(pose.x + pivot.x, pose.y + pivot.y + ((height / 2) * 0.25));
     g.elevation = doc._source.elevation;
     g.sort = doc.sort - 1;

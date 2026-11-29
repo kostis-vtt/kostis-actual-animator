@@ -85,7 +85,8 @@ export function toolHelp(name, ctx) {
   if ( ctx.picking ) {
     help.status = game.i18n.localize(ctx.picking.hint ?? "");
     help.intro = loc("Picking");
-    help.lines = [{how: loc("How.Click"), what: loc("PickClick")}, {how: loc("How.Esc"), what: loc("PickEsc")}];
+    help.lines = [{how: loc("How.Click"), what: loc("PickClick")}, {how: loc("How.RightClick"), what: loc("PickEsc")},
+      {how: loc("How.Esc"), what: loc("PickEsc")}];
     help.actions = [{label: loc("StopPicking"), icon: "fa-solid fa-check", primary: true, run: run.stopPicking}];
     return help;
   }

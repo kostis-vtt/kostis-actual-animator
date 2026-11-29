@@ -14,7 +14,7 @@ import {animationSVG} from "./thumbs.js";
 import {buildShape, shapeToPath, translateShape} from "./shapes.js";
 import {compileTimeline, stepEndpoints} from "./timeline.js";
 import {Playback, resolveTokens} from "./playback.js";
-import {selectedTokens} from "./family.js";
+import {hub, selectedTokens} from "./family.js";
 
 const {ApplicationV2, HandlebarsApplicationMixin, DialogV2} = foundry.applications.api;
 const TPL = `modules/${MODULE_ID}/templates`;
@@ -76,7 +76,8 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static DEFAULT_OPTIONS = {
     id: "kaa-panel",
-    classes: ["kaa-panel"],
+    // Always dark (its colours are made for it), whatever the interface theme, as the family's tool guide is
+    classes: ["kaa-panel", "themed", "theme-dark"],
     window: {title: MODULE_TITLE, icon: "fa-solid fa-route", resizable: true},
     position: {width: 960, height: 720},
     actions: {
@@ -130,11 +131,14 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       ghost: AnimatorPanel.#onGhost,
       stopAll: AnimatorPanel.#onStopAll,
       pauseAll: AnimatorPanel.#onPauseAll,
-      color: AnimatorPanel.#onColor
+      color: AnimatorPanel.#onColor,
+      openHistory: AnimatorPanel.#onOpenHistory,
+      toggleHelp: AnimatorPanel.#onToggleHelp
     }
   };
 
   static PARTS = {
+    bar: {template: `${TPL}/bar.hbs`},
     sidebar: {template: `${TPL}/sidebar.hbs`, scrollable: [".kaa-list"]},
     editor: {template: `${TPL}/editor.hbs`, scrollable: [".kaa-tab-body"]},
     transport: {template: `${TPL}/transport.hbs`}
@@ -185,7 +189,8 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
 
   #search = "";
 
-
+  /** The Help panel is open. */
+  #help = false;
 
   #collapsed = new Set();
 
@@ -197,30 +202,31 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
 
   #onEditor = what => {
     if ( what === "preview" ) return;
-    // A pick on the map is over: the panel comes back
-    if ( (what === "picking") && !Editor.picking && this.#pickCollapse ) this.#restoreAfterPick();
+    // A pick on the map is over: the panel comes back, as it was
+    if ( (what === "picking") && !Editor.picking && this.#closedForPick ) this.#reopenAfterPick();
     this.requestRender();
   };
 
   /** Never redraw under an open dropdown (it would snap shut). */
   #choices = new ChoiceGuard(() => this.render());
 
-  /** The panel's collapsing while it is tucked away for a pick on the map. */
-  #pickCollapse = null;
+  /**
+   * Closed while a point or token is picked on the map, so the whole map is free. What it shows lives in the editor's
+   * state and in this same window, so it opens again just as it was when the pick ends. (Not minimized: in Foundry
+   * v14 a minimized window is a small blank bar.)
+   */
+  #closedForPick = false;
 
-  /** Picks that end with one click on the map: the panel steps aside for them. */
-  static #SINGLE_PICKS = new Set(["facePoint", "faceToken", "anchorToken", "homingToken", "symPoint"]);
-
-  #collapseForPick() {
-    if ( !this.rendered || this.minimized ) return;
-    this.#pickCollapse = Promise.resolve(this.minimize()).catch(() => null);
+  #closeForPick() {
+    if ( !this.rendered ) return;
+    this.#closedForPick = true;
+    Promise.resolve(this.close({pickOnMap: true})).catch(() => null);
   }
 
-  async #restoreAfterPick() {
-    const collapsing = this.#pickCollapse;
-    this.#pickCollapse = null;
-    await collapsing;
-    if ( this.rendered && this.minimized ) await this.maximize();
+  #reopenAfterPick() {
+    this.#closedForPick = false;
+    if ( AnimatorPanel.#instance !== this ) return;
+    this.render({force: true});
   }
 
   /** @override */
@@ -239,8 +245,8 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** @override */
   async close(options={}) {
-    // Escape while the panel is tucked away for a pick: cancel the pick and bring it back (Foundry would close it)
-    if ( options.closeKey && this.#pickCollapse ) {
+    // Escape while tokens are being picked: it ends the pick (Foundry would close the panel)
+    if ( options.closeKey && Editor.picking ) {
       Editor.setPicking(null);
       return this;
     }
@@ -273,6 +279,8 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   /** @inheritDoc */
   async _onFirstRender(context, options) {
     await super._onFirstRender(context, options);
+    // (Opened again during a pick: nothing more to bring back when it ends)
+    this.#closedForPick = false;
     Editor.on(this.#onEditor);
     this.element.addEventListener("change", this.#onChange.bind(this));
     this.element.addEventListener("input", this.#onInput.bind(this));
@@ -284,9 +292,13 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   _onClose(options) {
     super._onClose(options);
     savePosition(this);
-    Editor.off(this.#onEditor);
     clearInterval(this.#statusTimer);
     clearTimeout(this.#renderTimer);
+    this.#pendingParts = undefined;
+    // Closed for a pick on the map: the same window opens again when the pick ends (it keeps listening for that)
+    if ( options?.pickOnMap ) return;
+    this.#closedForPick = false;
+    Editor.off(this.#onEditor);
     if ( Editor.ghost ) {
       Editor.ghost = false;
       Editor.emit("ghost");
@@ -306,6 +318,9 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       scene: !!scene,
       sceneName: scene?.name ?? "",
       canEdit: Store.canEdit(scene),
+      hasHub: typeof hub()?.openHistory === "function",
+      helpOpen: this.#help,
+      picking: Editor.picking?.mode ?? null,
       tab: this.#tab,
       tabs: [
         {id: "path", label: "Path & shapes", icon: "fa-solid fa-bezier-curve"},
@@ -367,7 +382,6 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       active: canvas[LAYER_NAME]?.active && (game.activeTool === name)
     }));
     ctx.transport = this.#transportContext(anim, scene, playMap);
-    ctx.picking = Editor.picking?.mode ?? null;
     return ctx;
   }
 
@@ -897,7 +911,7 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #onImport() {
     const result = await DialogV2.input({
       window: {title: "Import animation", icon: "fa-solid fa-file-import"},
-      classes: ["kaa-dialog"],
+      classes: ["kaa-dialog", "themed", "theme-dark"],
       position: {width: 520},
       content: `<p class="kaa-muted">Paste animation JSON exported from this module.</p>
         <textarea name="json" rows="12" style="width:100%;font-family:monospace;font-size:11px"></textarea>
@@ -924,7 +938,7 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     const json = JSON.stringify(data, null, 2);
     await DialogV2.wait({
       window: {title: `Export: ${anim.name}`, icon: "fa-solid fa-file-export"},
-      classes: ["kaa-dialog"],
+      classes: ["kaa-dialog", "themed", "theme-dark"],
       position: {width: 560},
       content: `<textarea readonly rows="16" style="width:100%;font-family:monospace;font-size:11px">${foundry.utils.escapeHTML(json)}</textarea>`,
       buttons: [
@@ -970,7 +984,7 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       .map(([k, c]) => `<option value="${k}" ${k === "mine" ? "selected" : ""}>${esc(c.label)}</option>`).join("");
     const result = await DialogV2.input({
       window: {title: "Save as template", icon: "fa-solid fa-book-bookmark"},
-      classes: ["kaa-dialog"],
+      classes: ["kaa-dialog", "themed", "theme-dark"],
       position: {width: 460},
       content: `<div class="kaa-form">
         <label>Name <input type="text" name="name" value="${esc(anim.name)}" autofocus></label>
@@ -1223,11 +1237,13 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static #onPick(_event, target) {
     const mode = target.dataset.pick;
+    // A pick of several tokens goes on until its button (now "Done picking") is pressed again
+    if ( (Editor.picking?.mode === mode) && !Editor.SINGLE_PICKS.has(mode) ) return Editor.setPicking(null);
     const stepId = target.dataset.scope === "sfacing" ? Editor.stepId : null;
     AnimatorPanel.activateTool("kaaEdit");
     Editor.setPicking({mode, stepId});
-    // Out of the way while you click on the map (back as soon as the pick is made, or cancelled with Escape)
-    if ( AnimatorPanel.#SINGLE_PICKS.has(mode) ) this.#collapseForPick();
+    // Out of the way while you click on the map (back as soon as the pick is made, or cancelled with a right-click)
+    if ( Editor.SINGLE_PICKS.has(mode) ) this.#closeForPick();
   }
 
   /* -------------------------------------------- */
@@ -1336,5 +1352,19 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async #onPauseAll() {
     await Playback.pauseAll({scene: canvas.scene});
+  }
+
+  /* -------------------------------------------- */
+  /*  Actions: History and Help                   */
+  /* -------------------------------------------- */
+
+  /** The family's History window (with the hub): every step that can be undone, from every module. */
+  static #onOpenHistory() {
+    hub()?.openHistory?.();
+  }
+
+  static #onToggleHelp() {
+    this.#help = !this.#help;
+    this.render({parts: ["bar"]});
   }
 }

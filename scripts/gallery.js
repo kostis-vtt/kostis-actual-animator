@@ -80,7 +80,8 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static DEFAULT_OPTIONS = {
     id: "kaa-gallery",
-    classes: ["kaa-panel", "kaa-gallery"],
+    // Always dark, as the animator panel
+    classes: ["kaa-panel", "kaa-gallery", "themed", "theme-dark"],
     window: {title: "Animation templates", icon: "fa-solid fa-shapes", resizable: true},
     position: {width: 940, height: 680},
     actions: {
@@ -97,6 +98,10 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
   };
 
   static #instance = null;
+
+  static get instance() {
+    return this.#instance;
+  }
 
   /**
    * Open the gallery.
@@ -164,6 +169,7 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
       targets: targets.length, targetNames: names(targets),
       aimed: aimed.length, aimedNames: names(aimed),
       canEdit: Store.canEdit(),
+      scene: !!canvas.scene,
       empty: !cards.length
     };
   }
@@ -248,9 +254,14 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
     if ( tpl ) await this.#openInEditor(tpl, {link: !tpl.builtin});
   }
 
-  /** Put a template on the scene and open it in the editor with its path visible and its first shape selected. */
+  /**
+   * Put a template on the scene and open it in the editor with its path visible and its first shape selected. The
+   * gallery closes: the editor takes over (Apply keeps it open, to apply more).
+   */
   async #openInEditor(tpl, {link}) {
-    return openTemplateInEditor(tpl, this.#targets(), {link});
+    const anim = await openTemplateInEditor(tpl, this.#targets(), {link});
+    if ( anim && this.rendered ) await this.close();
+    return anim;
   }
 
   static async #onDelete(_event, target) {

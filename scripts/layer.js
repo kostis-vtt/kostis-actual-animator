@@ -187,6 +187,8 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
     this.#stopGhost();
     this.#hideGuide();
     this.refresh();
+    // An edit started by another module (KAA.draw) is over: it may open its window again
+    Editor.endSession();
   }
 
   _onToolChanged(_tool) {
@@ -1017,6 +1019,11 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
     const pick = Editor.picking;
     const anim = Editor.anim;
     if ( !anim ) return Editor.setPicking(null);
+    // A token pick that missed: say so (and how to get out of it)
+    if ( Editor.TOKEN_PICKS.has(pick.mode) && !this.#tokenAt(p) ) {
+      ui.notifications.info("KAA.Pick.NoToken", {localize: true});
+      return;
+    }
     const facingOf = a => {
       if ( pick.stepId ) {
         const st = a.steps.find(x => x.id === pick.stepId);
@@ -1183,6 +1190,8 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
   _onClickRight(event) {
     const p = event.interactionData.origin;
     const tool = game.activeTool;
+    // Right-click ends a pick (the mouse way out of it, with or without the hub's guide)
+    if ( Editor.picking ) return Editor.setPicking(null);
     if ( tool === "kaaPen" ) return this.#backDraft();
     if ( tool !== "kaaEdit" ) return;
     const anim = Editor.anim;
@@ -1638,6 +1647,8 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
       Editor.setPicking(null);
       return true;
     }
+    // (Escape that just ended a pick in the panel does nothing more)
+    if ( Date.now() - Editor.pickEndedAt < 250 ) return true;
     if ( this.#draft ) {
       this.#draft = null;
       this.refresh();

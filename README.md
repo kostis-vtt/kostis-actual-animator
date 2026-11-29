@@ -13,12 +13,18 @@ In Foundry, go to *Add-on Modules → Install Module*, paste this manifest URL a
 `https://github.com/kostis-vtt/kostis-actual-animator/releases/latest/download/module.json`
 
 It works on its own; with *Kostis's Flying Paths* installed it also joins the family's launcher and controls.
+*libWrapper* is recommended: when it is active, the animator's changes to Foundry's token code go through it.
 
 ## Quick start
 
 The panel can be resized down to a small window (drag its bottom-right corner; the tabs become icons) and opens
-where and as big as you left it. While you pick a point or a token on the map (*Pick on map*), it tucks itself away
-to its title bar and comes back as soon as you have picked (Escape cancels).
+where and as big as you left it. While you pick a point or a token on the map (*Pick on map*), it closes so the whole
+map is free, and comes back just as it was as soon as you have picked. Clicking where there is no token tells you so;
+right-click the map (or press Escape) to cancel. *Click tokens on map* goes on until you press its button again, which
+now says **Done picking** (right-click and Escape end it too).
+
+The panel is for the GM: players aren't offered it. **Help** (top right) explains how it works; with the Kostis's
+Flying Paths hub, **History** next to it opens the family's undo history. **Undo** is at the end of the tabs.
 
 1. Enable the module (Game Settings → Manage Modules).
 2. Click the **route** icon (Kostis's Actual Animator) in the left scene controls, or press its button in the Token HUD.
@@ -59,11 +65,12 @@ The toolbar also has **Grid snap** (hold Ctrl to invert while drawing) and **Sho
 
 ### Undo
 
-Each animation keeps its own edit history: the panel's **Undo** button takes back the selected animation's last
-change. With the Kostis's Flying Paths hub, your edits are also steps of the family's one history (with painted
+Each animation keeps its own edit history: the panel's **Undo** button (at the end of the tabs) takes back the
+selected animation's last change. With the Kostis's Flying Paths hub, your edits are also steps of the family's one history (with painted
 hints, particles, patrols…): **Ctrl+Z** on the animator's controls undoes whatever came last, and the hub's
 *History* window lists every step. The two never undo the same edit twice. Deleting an animation in the panel can be
-undone the same way (with the hub). Animations other modules make and delete (patrol walks, casts) leave nothing in
+undone the same way (with the hub), and once it is back, the next Ctrl+Z undoes the edit you made before deleting it.
+Two GMs editing the same animation at the same moment never undo each other's edit. Animations other modules make and delete (patrol walks, casts) leave nothing in
 either history.
 
 With the hub, *Play on selected*, *Assign selected* and the template gallery use the tokens you had selected before
@@ -114,7 +121,9 @@ The **Symmetry** tab copies the whole animation up to ×50 around the token, the
 
 The map shows the pattern live as you drag the slider.
 
-Copies are **real tokens**, created when the animation plays, so each can be targeted, damaged and tracked on its own. Independent copies have their own hit points. They follow the same motion, facing and height effects. Pause and stop act on the whole group. Changing the copy count while playing adds or removes copies instantly. Copies are removed when the animation stops, unless *Keep copies after stopping* is ticked. Creating copies needs permission to create tokens (normally the GM).
+Copies are **real tokens**, created when the animation plays, so each can be targeted, damaged and tracked on its own. Independent copies have their own hit points. They follow the same motion, facing and height effects. Pause and stop act on the whole group. Changing the copy count while playing adds or removes copies instantly. Copies are removed when the animation stops, unless *Keep copies after stopping* is ticked. Creating copies needs permission to create tokens (normally the GM): when a player who may not create tokens plays a
+kaleidoscope, the GM's client makes the copies for them (through the Kostis's Flying Paths hub; without the hub the
+player is told the copies need that permission).
 
 ## Facing
 
@@ -151,8 +160,9 @@ The **template gallery** (the shapes icon in the panel, or *Templates* in the To
 
 Save any animation as **your own template** (book icon in the panel header). Templates are stored in grid squares, so they fit any scene, and they appear under *My templates*.
 
-- **Edit** (your templates) places the template on the scene and opens it in the editor with its path visible. A bar at the top lets you **Save to template** once you're happy.
-- **Customize** (built-ins) gives you an editable copy you can save as your own.
+- **Edit** (your templates) places the template on the scene and opens it in the editor with its path visible (the gallery closes). A bar at the top lets you **Save to template** once you're happy.
+- **Customize** (built-ins) gives you an editable copy you can save as your own (the gallery closes too; Apply keeps it open).
+- Apply and Edit need permission to change the scene (normally the GM): when you don't have it, the gallery says so.
 - Relative animations show faint outlines where each assigned token will actually run them, and **Move path to token** brings the drawn path to the token.
 
 ## Transform
@@ -197,6 +207,7 @@ KAA.editTemplate("Orbit & strike", {tokens: canvas.tokens.controlled});   // put
 // Paths for other effects to follow
 KAA.track("Lap");                     // the drawn path as polylines, in travel order: [{points, closed, length, stepId}]
 KAA.draw(lap.id, "freehand");         // start drawing on an animation with a tool (pen, freehand, rect, ellipse…, edit)
+KAA.draw(lap.id, "edit", {panel: false, onDone: () => reopenMyWindow()});   // map tools only; told when editing ends
 KAA.setSmooth(lap.id, 0);             // every point a sharp corner (1: all round); shapes become editable paths
 ```
 
@@ -206,7 +217,9 @@ The same object is available as `game.modules.get("kostis-actual-animator").api`
 
 ## Kostis's Flying Paths
 
-The animator is part of the **Kostis's Flying Paths** family. With the *Kostis's Flying Paths* hub enabled (1.4.0 or later) it appears in the family launcher, its tools get guides and hover cards, and its edits join the family's undo history; the other members build on it: *Kostis's Particle Effects* flies its orbs and missiles along animator templates and paints its effect walls along animator paths, and *Kostis's Auto-Patrol System* turns its generated patrol routes into animator animations. The animator works fine on its own as well. Hooks `kostis-actual-animator.started` and `kostis-actual-animator.stopped` fire on play and stop.
+The animator is part of the **Kostis's Flying Paths** family. With the *Kostis's Flying Paths* hub enabled (1.4.0 or later) it appears in the family launcher, its tools get guides and hover cards, and its edits join the family's undo history; the other members build on it: *Kostis's Particle Effects* flies its orbs and missiles along animator templates and paints its effect walls along animator paths, and *Kostis's Auto-Patrol System* turns its generated patrol routes into animator animations. The animator works fine on its own as well. Hooks `kostis-actual-animator.started` and `kostis-actual-animator.stopped` fire on play and stop, and
+`kostis-actual-animator.editDone` ({animId, tool}) when an edit started with `KAA.draw` ends (the user leaves the
+animator's controls, presses the guide's *Done*, or changes scene).
 
 For other modules: `KAA.createAnimation`, `KAA.updateAnimation` and `KAA.deleteAnimation` take a `sceneFlags` option (your module's scene flags, written in the same scene update). Changes made through the API are not steps of the family's history (record your own), and deleting through the API keeps no undo.
 

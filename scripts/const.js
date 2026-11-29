@@ -21,6 +21,9 @@ export const HUB_ID = "kostis-flying-paths";
 /** The hub's option that keeps a document operation out of Ctrl+Z (its guard covers every layer). */
 export const NO_HISTORY = "kfpNoHistory";
 
+/** The hub relay request that has the GM make a player's symmetry copies. */
+export const RELAY_COPIES = `${MODULE_ID}.copies`;
+
 /** Options for the animator's own token operations: tagged as ours, and kept out of the Ctrl+Z history. */
 export const own = what => ({[OPT_KEY]: what, [NO_HISTORY]: true});
 

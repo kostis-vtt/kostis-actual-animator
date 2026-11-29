@@ -28,6 +28,12 @@ export class Editor {
   /** Canvas picking mode requested by the panel: {mode: "tokens"|"facePoint"|"faceToken", stepId?} */
   static picking = null;
 
+  /** When the last pick ended (Escape that ended one does nothing else). */
+  static pickEndedAt = 0;
+
+  /** An edit started by another module with KAA.draw: {animId, tool, onDone}. */
+  static session = null;
+
   /** Persistent editor options. */
   static opts = {
     snap: false,
@@ -131,8 +137,15 @@ export class Editor {
     this.emit("preview");
   }
 
+  /** Picks that end with one click on the map (the others go on until "Done picking"). */
+  static SINGLE_PICKS = new Set(["facePoint", "faceToken", "anchorToken", "homingToken", "symPoint"]);
+
+  /** Picks of a token (a click on empty map is a miss). */
+  static TOKEN_PICKS = new Set(["faceToken", "anchorToken", "homingToken", "tokens", "targetGroup"]);
+
   /** Start or end canvas picking (activates the animator layer when starting). */
   static setPicking(picking) {
+    if ( this.picking && !picking ) this.pickEndedAt = Date.now();
     this.picking = picking;
     if ( picking ) {
       const hint = {
@@ -147,6 +160,26 @@ export class Editor {
       if ( hint ) ui.notifications.info(hint, {localize: true});
     }
     this.emit("picking");
+  }
+
+  /** An edit started by another module (KAA.draw): it ends when the user leaves the animator's controls. */
+  static startSession(session) {
+    if ( this.session ) this.endSession();
+    this.session = session ?? null;
+  }
+
+  /** The edit started with KAA.draw is over: tell whoever started it (its callback and a hook). */
+  static endSession() {
+    const s = this.session;
+    if ( !s ) return;
+    this.session = null;
+    const info = {animId: s.animId, tool: s.tool};
+    try {
+      s.onDone?.(info);
+    } catch(err) {
+      console.error(`${MODULE_ID} | editDone`, err);
+    }
+    Hooks.callAll(`${MODULE_ID}.editDone`, info);
   }
 
   static async setOpt(key, value) {

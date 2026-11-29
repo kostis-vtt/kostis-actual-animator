@@ -17,8 +17,9 @@
   "changelog": "https://github.com/kostis-vtt/kostis-actual-animator/blob/main/CHANGELOG.md",
   "license": "MIT",
   "compatibility": {
-    "minimum": "14",
-    "verified": "14"
+    "minimum": "14.369",
+    "verified": "14.369",
+    "maximum": "14"
   },
   "esmodules": [
     "scripts/main.js"
@@ -43,6 +44,11 @@
           "minimum": "1.4.0"
         },
         "manifest": "https://github.com/kostis-vtt/kostis-flying-paths/releases/latest/download/module.json"
+      },
+      {
+        "id": "lib-wrapper",
+        "type": "module",
+        "reason": "The animator's changes to Foundry's token code go through libWrapper when it is active, so they work alongside other modules that change the same code."
       }
     ]
   }

@@ -27,6 +27,12 @@
       <span class="kaa-muted">Attacks fly at the tokens you target (T). Orbits circle the first one.</span>
       {{/if}}
     </div>
+    {{#unless canEdit}}
+    <div class="kaa-gallery-target kaa-gallery-locked">
+      <i class="fa-solid fa-lock" inert></i>
+      <span class="kaa-muted">{{#if scene}}Apply and Edit are for the GM: only someone allowed to change this scene can add templates to it.{{else}}Open a scene to add templates to it.{{/if}}</span>
+    </div>
+    {{/unless}}
   </aside>
 
   <div class="kaa-gallery-grid">

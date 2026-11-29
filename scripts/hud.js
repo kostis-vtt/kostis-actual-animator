@@ -96,10 +96,10 @@ function paletteHTML(doc) {
     return `<div class="kaa-hud-row" data-anim-id="${a.id}">
       <span class="kaa-hud-swatch" style="background:${a.color}"></span>
       <span class="kaa-hud-name" title="${esc(a.name)}">${esc(a.name)}${state ? ` <span class="kaa-hud-live">· ${state}</span>` : ""}</span>
-      ${canPlay(a, doc) ? '<button type="button" data-kaa="play" title="Play"><i class="fa-solid fa-play" inert></i></button>' : ""}
-      ${live ? `<button type="button" data-kaa="pause" title="Pause / resume"><i class="fa-solid ${pb.paused ? "fa-play" : "fa-pause"}" inert></i></button>
-      <button type="button" data-kaa="stop" title="Stop here"><i class="fa-solid fa-stop" inert></i></button>
-      <button type="button" data-kaa="stop" data-mode="origin" title="Stop and return to start"><i class="fa-solid fa-rotate-left" inert></i></button>` : ""}
+      ${canPlay(a, doc) ? '<button type="button" data-kaa="play" title="Play" aria-label="Play"><i class="fa-solid fa-play" inert></i></button>' : ""}
+      ${live ? `<button type="button" data-kaa="pause" title="Pause / resume" aria-label="Pause or resume"><i class="fa-solid ${pb.paused ? "fa-play" : "fa-pause"}" inert></i></button>
+      <button type="button" data-kaa="stop" title="Stop here" aria-label="Stop here"><i class="fa-solid fa-stop" inert></i></button>
+      <button type="button" data-kaa="stop" data-mode="origin" title="Stop and return to start" aria-label="Stop and return to start"><i class="fa-solid fa-rotate-left" inert></i></button>` : ""}
     </div>`;
   }).join("");
   return `<div class="kaa-hud-title"><i class="fa-solid fa-route" inert></i> Animations</div>

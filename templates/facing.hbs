@@ -29,7 +29,11 @@
     <div class="kaa-field-row">
       <span class="kaa-label">Group</span>
       <span class="kaa-code">{{target.customLabel}}</span>
-      <button type="button" class="kaa-btn" data-action="pick" data-pick="targetGroup" data-scope="{{prefix}}"><i class="fa-solid fa-hand-pointer" inert></i> Click tokens to add / remove</button>
+      {{#if (eq @root.picking "targetGroup")}}
+      <button type="button" class="kaa-btn kaa-primary" data-action="pick" data-pick="targetGroup" data-scope="{{prefix}}" data-tooltip="Stop picking tokens on the map"><i class="fa-solid fa-check" inert></i> Done picking</button>
+      {{else}}
+      <button type="button" class="kaa-btn" data-action="pick" data-pick="targetGroup" data-scope="{{prefix}}" data-tooltip="Click tokens on the map to add or remove them, then press Done picking"><i class="fa-solid fa-hand-pointer" inert></i> Click tokens to add / remove</button>
+      {{/if}}
     </div>
     {{/if}}
     {{#if target.usesHealth}}<p class="kaa-hint"><i class="fa-solid fa-heart-pulse" inert></i> Wounds are read from each token's first resource bar (hit points in most systems).</p>{{/if}}

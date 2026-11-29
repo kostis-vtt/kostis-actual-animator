@@ -21,7 +21,25 @@ The module got its own repository at version 1.4.0; the entries before it are su
 - The animator's own token updates carry the hub's "not for Ctrl+Z" option; with the hub, its guard keeps them out of
   the history (the animator still guards them itself without the hub).
 - For other modules: `sceneFlags` (their scene flags, written in the same update as an animation) on create, update
-  and delete; API changes are not family history steps.
+  and delete; API changes are not family history steps. `KAA.draw(anim, tool, {panel: false, onDone})` edits on the
+  map without opening the panel, and says when the edit ends (`onDone`, and the hook `kostis-actual-animator.editDone`).
+- *Pick on map* closes the panel while you click on the map (it was minimized, which in Foundry v14 is a blank bar)
+  and opens it again just as it was. Clicking where there is no token says so, and right-clicking the map cancels a
+  pick (with or without the hub). *Click tokens on map* and the target group's button turn into *Done picking* while
+  you pick, and the instructions name that button first.
+- *Edit* and *Customize* in the template gallery close it as the editor takes over (*Apply* keeps it open). When you
+  can't change the scene, the gallery says why *Apply* is greyed out.
+- Players aren't offered the panel or the templates in the family launcher. A player who may not create tokens gets
+  their kaleidoscope copies from the GM (through the hub); without the hub they are told why there are none.
+- The panel has *Help* and, with the hub, *History* at the top, and *Undo* at the end of the tabs, as the family's
+  other windows. The animator's windows and dialogs stay dark with Foundry's light theme (they were muddy, their
+  borders gone), tabs show a focus ring for the keyboard, and icon-only buttons have labels for screen readers.
+- Ctrl+Z after bringing back a deleted animation undoes the edit made before the delete (it undid an older, unrelated
+  step), and two GMs editing an animation at the same moment can't undo each other's edit.
+- The animator keeps its own token operations out of Ctrl+Z unless the hub's guard is really there (not only because
+  the hub is enabled), through libWrapper when it is active (now recommended).
+- The ground shadow of a lifted token is drawn once and only scaled and faded as it moves (it was redrawn every frame).
+- Saving an animation no longer redraws the Scenes sidebar on every client.
 - Removed unused code.
 
 ## 1.5.0

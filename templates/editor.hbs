@@ -23,7 +23,6 @@
     <input type="text" class="kaa-name" name="anim.name" value="{{anim.name}}" data-dtype="String" placeholder="Animation name" spellcheck="false">
     <input type="text" class="kaa-folder" name="anim.folder" value="{{anim.folder}}" data-dtype="String" placeholder="Folder" spellcheck="false" data-tooltip="Group animations into folders">
     <div class="kaa-head-actions">
-      <button type="button" class="kaa-icon-btn" data-action="undo" {{#unless anim.canUndo}}disabled{{/unless}} data-tooltip="Undo last change (Ctrl+Z on the map)" aria-label="Undo"><i class="fa-solid fa-rotate-left" inert></i></button>
       <button type="button" class="kaa-icon-btn" data-action="locate" data-tooltip="Show on map" aria-label="Locate"><i class="fa-solid fa-location-crosshairs" inert></i></button>
       <button type="button" class="kaa-icon-btn" data-action="moveHere" data-tooltip="Move the whole animation to the centre of the view" aria-label="Move here"><i class="fa-solid fa-arrows-to-dot" inert></i></button>
       <button type="button" class="kaa-icon-btn" data-action="duplicate" data-tooltip="Duplicate" aria-label="Duplicate"><i class="fa-solid fa-clone" inert></i></button>
@@ -54,8 +53,10 @@
 
   <nav class="kaa-tabs">
     {{#each tabs}}
-    <button type="button" class="kaa-tab {{#if active}}active{{/if}}" data-action="switchTab" data-tab="{{id}}" data-tooltip="{{label}}"><i class="{{icon}}" inert></i> <span class="kaa-tab-label">{{label}}</span></button>
+    <button type="button" class="kaa-tab {{#if active}}active{{/if}}" data-action="switchTab" data-tab="{{id}}" data-tooltip="{{label}}" aria-label="{{label}}"><i class="{{icon}}" inert></i> <span class="kaa-tab-label">{{label}}</span></button>
     {{/each}}
+    <span class="kaa-tabs-spacer"></span>
+    <button type="button" class="kaa-btn kaa-small kaa-tabs-undo" data-action="undo" {{#unless anim.canUndo}}disabled{{/unless}} data-tooltip="{{#if anim.canUndo}}Undo the last change to this animation (Ctrl+Z on the map){{else}}Nothing to undo in this animation{{/if}}" aria-label="Undo"><i class="fa-solid fa-rotate-left" inert></i> <span class="kaa-tab-label">Undo</span></button>
   </nav>
 
   <div class="kaa-tab-body">
@@ -523,7 +524,11 @@
       <div class="kaa-chips">
         <button type="button" class="kaa-btn" data-action="assignSelected" {{#unless anim.selectedCount}}disabled{{/unless}}><i class="fa-solid fa-user-plus" inert></i> Add selected ({{anim.selectedCount}})</button>
         <button type="button" class="kaa-btn" data-action="assignSelected" data-replace="true" {{#unless anim.selectedCount}}disabled{{/unless}}><i class="fa-solid fa-user-check" inert></i> Only selected</button>
-        <button type="button" class="kaa-btn {{#if (eq picking "tokens")}}active{{/if}}" data-action="pick" data-pick="tokens"><i class="fa-solid fa-hand-pointer" inert></i> Click tokens on map</button>
+        {{#if (eq picking "tokens")}}
+        <button type="button" class="kaa-btn kaa-primary" data-action="pick" data-pick="tokens" data-tooltip="Stop picking tokens on the map"><i class="fa-solid fa-check" inert></i> Done picking</button>
+        {{else}}
+        <button type="button" class="kaa-btn" data-action="pick" data-pick="tokens" data-tooltip="Click tokens on the map to add or remove them, then press Done picking"><i class="fa-solid fa-hand-pointer" inert></i> Click tokens on map</button>
+        {{/if}}
         <button type="button" class="kaa-btn kaa-danger" data-action="clearTokens" {{#unless anim.tokens.length}}disabled{{/unless}}><i class="fa-solid fa-user-xmark" inert></i> Clear</button>
       </div>
       {{#if anim.pendingToken}}

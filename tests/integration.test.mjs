@@ -130,12 +130,15 @@ class SceneDoc extends Document {
     this.grid = {units: "ft"};
     this.levels = new Set();
   }
-  canUserModify() { return true; }
-  async update(changes) {
+  canUserModify(user) { return !!user?.isGM; }
+  async update(changes, options = {}) {
+    // As Foundry: the change goes to the server and comes back before it is applied (nothing changes right away)
+    sceneUpdates.push({changes, options});
+    await new Promise(r => setTimeout(r, 0));
     applyChanges(this.flags, changes.flags ?? {});
     // re-create flag objects (Foundry re-initialises fields)
     this.flags = structuredCloneOps(this.flags);
-    Hooks.callAll("updateScene", this, changes, {}, "u1");
+    Hooks.callAll("updateScene", this, changes, options, "u1");
   }
   async createEmbeddedDocuments(type, datas, options = {}) {
     if ( !options.isUndo ) canvas.tokens.storeHistory("create", datas.map(() => ({_id: "new"})), options);
@@ -183,6 +186,8 @@ class SceneDoc extends Document {
   }
 }
 function structuredCloneOps(o) { return JSON.parse(JSON.stringify(o)); }
+/** Every scene update made (changes and options), to check how they are made. */
+const sceneUpdates = [];
 
 class MockDisplay {
   constructor() {
@@ -195,6 +200,17 @@ class MockDisplay {
   destroy() { this.destroyed = true; if ( this.parent ) this.parent.children = this.parent.children.filter(c => c !== this); this.parent = null; }
 }
 class MockGraphics extends MockDisplay {}
+/** A window's element: records its listeners. */
+class MockElement {
+  listeners = [];
+  addEventListener(type, fn, capture) { this.listeners.push({type, fn, capture: !!capture}); }
+  removeEventListener() {}
+  querySelectorAll() { return []; }
+  querySelector() { return null; }
+  contains() { return false; }
+  remove() { this.removed = true; }
+  fire(type, event) { return Promise.all(this.listeners.filter(l => (l.type === type) && !l.capture).map(l => l.fn(event))); }
+}
 for ( const m of ["clear", "lineStyle", "moveTo", "lineTo", "beginFill", "endFill", "drawCircle", "drawRect", "drawPolygon", "drawEllipse", "arc", "closePath"] ) {
   MockGraphics.prototype[m] = function(...a) { for ( const v of a.flat() ) if ( typeof v === "number" && !Number.isFinite(v) ) throw new Error(`non-finite ${m} arg`); this.calls++; return this; };
 }
@@ -227,16 +243,58 @@ globalThis.foundry = {
   },
   applications: {
     api: {
+      // As Foundry's ApplicationV2 (client/applications/api/application.mjs): render states, renders and closes run one
+      // after another, a closed window renders from scratch again (a new element, _onFirstRender), _tearDown removes
+      // the element, a minimized window is only a header, and a render that isn't forced does nothing to a closed one
       ApplicationV2: class {
+        static RENDER_STATES = Object.freeze({ERROR: -3, CLOSING: -2, CLOSED: -1, NONE: 0, RENDERING: 1, RENDERED: 2});
+        #state = 0;
+        #minimized = false;
+        #queue = Promise.resolve();
         constructor(options = {}) {
-          this.rendered = false; this.minimized = false; this.options = {window: {minimizable: true}, ...options};
+          this.options = {window: {minimizable: true}, ...options};
           this.id = options.id ?? new.target.DEFAULT_OPTIONS?.id;
           this.position = {left: 50, top: 40, width: 900, height: 640, ...(options.position ?? {})};
+          this.element = null;
+          this.renders = 0;
         }
-        render() { this.rendered = true; return this; }
-        async minimize() { this.minimized = true; } async maximize() { this.minimized = false; }
+        get state() { return this.#state; }
+        get rendered() { return this.#state === 2; }
+        get minimized() { return this.rendered && this.#minimized; }
+        #enqueue(fn) { const run = this.#queue.then(fn); this.#queue = run.catch(() => {}); return run; }
+        render(options = {}, _options = {}) {
+          if ( typeof options === "boolean" ) options = {..._options, force: options};
+          return this.#enqueue(() => this.#render(options ?? {}));
+        }
+        async #render(options) {
+          const first = this.#state <= 0;
+          if ( first && !options.force ) return this;
+          const context = await this._prepareContext?.(options);
+          this.#state = 1;
+          if ( first ) this.element = new MockElement();
+          this.renders++;
+          this.#state = 2;
+          if ( first ) await this._onFirstRender(context, options);
+          await this._onRender?.(context, options);
+          if ( options.force ) this.#minimized = false;
+          return this;
+        }
+        close(options = {}) { return this.#enqueue(() => this.#close(options)); }
+        async #close(options) {
+          if ( !this.element ) { this.#state = -1; return this; }
+          await this._preClose?.(options);
+          this.#state = -2;
+          await new Promise(r => setTimeout(r, 0));  // (the closing animation)
+          this._tearDown(options);
+          this.#state = -1;
+          this.#minimized = false;
+          this._onClose(options);
+          return this;
+        }
+        _tearDown() { this.element?.remove?.(); this.element = null; }
+        async minimize() { if ( this.minimized || !this.rendered || !this.options.window?.minimizable ) return; this.#minimized = true; }
+        async maximize() { if ( !this.minimized ) return; this.#minimized = false; }
         setPosition(p = {}) { Object.assign(this.position, p); return this.position; }
-        async close() { this.rendered = false; return this; }
         bringToFront() {} async _onFirstRender() {} _onClose() {}
       },
       HandlebarsApplicationMixin: B => class extends B {},
@@ -254,7 +312,7 @@ globalThis.game = {
   keybindings: {register: () => {}},
   modules: {get: id => (id === MOD ? moduleObj : null)},
   time: {get serverTime() { return NOW; }},
-  scenes: [scene],
+  scenes: Object.assign([scene], {get: id => (id === scene.id ? scene : undefined)}),
   i18n: {format: (k, d) => `${k} ${JSON.stringify(d)}`, localize: k => k},
   activeTool: "kaaEdit"
 };
@@ -447,7 +505,7 @@ const hbHelpers = {
 };
 for ( const [k, f] of Object.entries(hbHelpers) ) Handlebars.registerHelper(k, f);
 Handlebars.registerPartial("kaa-facing", readFileSync(tplDir + "facing.hbs", "utf8"));
-const tpls = Object.fromEntries(["sidebar", "editor", "transport"].map(n => [n, Handlebars.compile(readFileSync(tplDir + n + ".hbs", "utf8"), {strict: false})]));
+const tpls = Object.fromEntries(["bar", "sidebar", "editor", "transport"].map(n => [n, Handlebars.compile(readFileSync(tplDir + n + ".hbs", "utf8"), {strict: false})]));
 const panel = new AnimatorPanel();
 async function renderAll(label) {
   const ctx = await panel._prepareContext({});
@@ -860,6 +918,16 @@ if ( process.env.KAA_PREVIEW ) {
   NOW += 150 + 1; tick();
   ok(t1.texture.scaleX > 1.5 && t1.elevation > 10, `starts high: scale ${t1.texture.scaleX.toFixed(2)}, elevation ${t1.elevation.toFixed(1)} ft`);
   ok(canvas.primary.children.length >= 1 && canvas.primary.children.at(-1).visible, "a ground shadow is drawn under the token");
+  {
+    const g = canvas.primary.children.at(-1);
+    const calls0 = g.calls;
+    const look0 = [g.scale.x, g.alpha];
+    NOW += 120; tick();
+    NOW += 120; tick();
+    ok((g.calls === calls0) && ((g.scale.x !== look0[0]) || (g.alpha !== look0[1])) && (g.alpha > 0) && (g.alpha < 1),
+      `the shadow is drawn once; each frame only scales and fades it (${g.calls - calls0} redraws in 2 frames)`);
+    NOW -= 240;
+  }
   ok(Runner.riseOf(t1.object) > 0 && Math.abs(t1.y) < 1e-9, `only the image is lifted (${Runner.riseOf(t1.object).toFixed(1)} px); vision stays on the ground`);
   NOW += 1999; tick();
   ok(Math.abs(t1.texture.scaleX - 1) < 1e-6 && Math.abs(t1.elevation) < 1e-6, "lands and settles at the end of the wait");
@@ -1629,38 +1697,98 @@ if ( process.env.KAA_PREVIEW ) {
   await Store.delete(lap.id);
 }
 
-/* ---------------- The panel steps aside while you pick on the map ---------------- */
+/* ---------------- The panel closes while you pick on the map, and comes back as it was ---------------- */
 {
-  const flush = () => new Promise(r => setTimeout(r, 5));
-  panel.render = () => {};
-  panel.rendered = true;
-  panel.minimized = false;
-  const kl = {};
-  panel.element = {addEventListener: (t, fn, capture) => { if ( !capture ) kl[t] = fn; }, querySelectorAll: () => [], querySelector: () => null};
-  await panel._onFirstRender({}, {});
+  const flush = () => new Promise(r => setTimeout(r, 10));
+  const layer = canvas.kaaPaths;
+  const ev = (x, y) => ({interactionData: {origin: {x, y}}, shiftKey: false, altKey: false, ctrlKey: false});
+  canvas.tokens.placeables = [t1.object, t2.object];
+  for ( const t of [t1, t2] ) {
+    t.object.visible = true;
+    t.object.bounds = {contains: (x, y) => x >= t.x && x <= t.x + 100 && y >= t.y && y <= t.y + 100};
+  }
+  const app = AnimatorPanel.open();
+  await flush();
+  ok(app.rendered && (AnimatorPanel.instance === app), "(the panel is open)");
   const picky = await Store.create({name: "Picky", tokens: [], steps: [defaultStep({type: "ellipse", cx: 300, cy: 300, rx: 80, ry: 80})]});
   Editor.select(picky.id);
-  const pick = mode => AnimatorPanel.DEFAULT_OPTIONS.actions.pick.call(panel, {}, {dataset: {pick: mode}});
+  await AnimatorPanel.DEFAULT_OPTIONS.actions.switchTab.call(app, {}, {dataset: {tab: "facing"}});
+  await flush();
+  const tabOf = async () => (await app._prepareContext({})).tab;
+  const pick = mode => AnimatorPanel.DEFAULT_OPTIONS.actions.pick.call(app, {}, {dataset: {pick: mode}});
+  const element0 = app.element;
   pick("faceToken");
   await flush();
-  ok(panel.minimized && (Editor.picking?.mode === "faceToken"), "Pick on map tucks the panel away while you click on the map");
-  Editor.setPicking(null);
+  ok(!app.rendered && !app.minimized && (Editor.picking?.mode === "faceToken") && (AnimatorPanel.instance === app),
+    "Pick on map closes the panel while you click on the map (not minimized: in v14 that is a blank bar)");
+  // A click on empty map says so, and the pick goes on
+  const infos = [];
+  const realInfo = ui.notifications.info;
+  ui.notifications.info = m => infos.push(m);
+  layer._onClickLeft(ev(4000, 4000));
   await flush();
-  ok(!panel.minimized, "and brings it back once the pick is made");
+  ok(infos.includes("KAA.Pick.NoToken") && (Editor.picking?.mode === "faceToken") && !app.rendered, "clicking empty map during a token pick says there is no token there");
+  layer._onClickLeft(ev(t2.x + 50, t2.y + 50));
+  await flush();
+  await flush();
+  ok(Store.get(picky.id).facing.tokenId === "T2" && !Editor.picking && app.rendered && (AnimatorPanel.instance === app) && (app.element !== element0)
+    && (await tabOf()) === "facing", "picking the token brings the same panel back, as it was (same tab)");
+  // The mouse way out: right-click the map
+  pick("facePoint");
+  await flush();
+  ok(!app.rendered, "(closed again for the next pick)");
+  layer._onClickRight(ev(10, 10));
+  await flush();
+  await flush();
+  ok(!Editor.picking && app.rendered && (Store.get(picky.id).facing.mode === "token"), "a right-click on the map cancels a pick, and the panel comes back");
+  ok(/right-click/i.test(JSON.stringify(Object.values(JSON.parse(readFileSync(ROOT + "lang/en.json", "utf8")).KAA.Pick))),
+    "(the pick's instructions say right-click cancels)");
+  // Escape during a single pick: the layer cancels it (the panel is closed, so Foundry has no window to close)
   pick("anchorToken");
   await flush();
-  const kept = await panel.close({closeKey: true});
+  ok(layer._onDismissKey({}) === true && !Editor.picking, "Escape cancels a pick too");
   await flush();
-  ok(kept === panel && !Editor.picking && !panel.minimized && panel.rendered, "Escape cancels the pick and brings the panel back (instead of closing it)");
+  await flush();
+  ok(app.rendered, "(and the panel comes back)");
+  // Picks of several tokens: the panel stays, and its button becomes "Done picking"
   pick("tokens");
   await flush();
-  ok(!panel.minimized, "clicking several tokens keeps the panel open (its button ends that)");
-  Editor.setPicking(null);
+  ok(app.rendered && (Editor.picking?.mode === "tokens"), "clicking several tokens keeps the panel open");
+  await AnimatorPanel.DEFAULT_OPTIONS.actions.switchTab.call(app, {}, {dataset: {tab: "tokens"}});
+  const ctxNow = await app._prepareContext({});
+  let out = Object.values(tpls).map(t => t(ctxNow)).join("\n");
+  ok(/data-pick="tokens"[^>]*>[^<]*<i class="fa-solid fa-check"[^>]*><\/i> Done picking/.test(out), "while picking, the button says Done picking");
+  ui.notifications.info = realInfo;
+  layer._onClickLeft(ev(t1.x + 50, t1.y + 50));
+  await flush();
+  ok(Store.get(picky.id).tokens.includes("T1") && (Editor.picking?.mode === "tokens"), "(each token clicked is added, and the pick goes on)");
+  pick("tokens");
+  await flush();
+  ok(!Editor.picking && app.rendered, "pressing Done picking ends it");
+  const after = Object.values(tpls).map(t => t({...ctxNow, picking: null})).join("\n");
+  ok(/Click tokens on map/.test(after), "(and it says Click tokens on map again)");
+  // The facing target group's button too
+  await Store.mutate(picky.id, a => { a.facing.mode = "target"; a.facing.target.group = "custom"; });
+  await AnimatorPanel.DEFAULT_OPTIONS.actions.switchTab.call(app, {}, {dataset: {tab: "facing"}});
+  pick("targetGroup");
+  await flush();
+  const ctxGroup = await app._prepareContext({});
+  out = Object.values(tpls).map(t => t(ctxGroup)).join("\n");
+  ok(/data-pick="targetGroup"[^>]*>[^<]*<i class="fa-solid fa-check"[^>]*><\/i> Done picking/.test(out), "so does Click tokens to add / remove (target group)");
+  // Escape while picking several: it ends the pick, the panel stays open
+  const kept = await app.close({closeKey: true});
+  ok((kept === app) && !Editor.picking && app.rendered, "Escape ends a pick of several tokens (instead of closing the panel)");
+  const pickText = JSON.parse(readFileSync(ROOT + "lang/en.json", "utf8")).KAA.Pick;
+  ok(["Tokens", "TargetGroup"].every(k => pickText[k].indexOf("Done picking") >= 0 && (pickText[k].indexOf("Done picking") < pickText[k].indexOf("Esc"))),
+    "(Done picking comes before Esc in both)");
   // A chosen tile lets go of its focus (every tile of a group shares a name: Foundry would refocus the first one)
   let blurred = false;
-  await kl.change({target: {name: "facing.mode", value: "spin", type: "radio", checked: true, dataset: {}, closest: () => null, blur() { blurred = true; }}});
+  await app.element.fire("change", {target: {name: "facing.mode", value: "spin", type: "radio", checked: true, dataset: {}, closest: () => null, blur() { blurred = true; }}});
   await flush();
   ok(blurred && Store.get(picky.id).facing.mode === "spin", "choosing a tile lets go of its focus");
+  // Closed for good: the next open is a new panel
+  await app.close();
+  ok(!AnimatorPanel.instance && !app.rendered, "closing the panel lets it go");
   await Store.delete(picky.id);
 }
 
@@ -1737,13 +1865,37 @@ if ( process.env.KAA_PREVIEW ) {
     }
   };
   const steps = [];
+  // As the hub's UndoStack (kostis-flying-paths/scripts/history.js): a step whose undo returns false had nothing left
+  // to undo, and the step before it is undone instead
   const history = {
     push(label, undo, o = {}) { steps.push({label, undo, time: Date.now(), ...o}); },
     peek: () => steps.at(-1) ?? null,
-    async undo() { const s = steps.pop(); if ( s ) await s.undo(); return s ?? null; }
+    async undo({chain = true} = {}) {
+      const s = steps.pop();
+      if ( !s ) return null;
+      const result = await s.undo();
+      if ( (result === false) && chain ) return this.undo();
+      return s;
+    }
   };
   let remembered = [];
-  const hubApi = {guide, history, selection: {tokens: () => remembered}};
+  // The hub's relay (scripts/relay.js): run on the active GM (here, directly: this client is the GM)
+  const relayHandlers = new Map();
+  const relayCalls = [];
+  const relay = {
+    register: (name, fn) => relayHandlers.set(name, fn),
+    call: async (name, payload) => {
+      relayCalls.push({name, payload, from: game.user});
+      const handler = relayHandlers.get(name);
+      if ( !handler ) throw new Error(`no relay handler "${name}"`);
+      const asker = game.user;
+      game.user = me;
+      try { return await handler(structuredClone(payload), asker); } finally { game.user = asker; }
+    }
+  };
+  let historyOpened = 0;
+  const hubApi = {guide, history, selection: {tokens: () => remembered}, NO_HISTORY: "kfpNoHistory", relay,
+    openHistory: () => { historyOpened++; }};
   const getMod = game.modules.get;
   const hubOn = on => { game.modules.get = id => (on && (id === HUB) ? {active: true, api: hubApi} : getMod(id)); };
   const layer = canvas.kaaPaths;
@@ -1837,10 +1989,10 @@ if ( process.env.KAA_PREVIEW ) {
   await Store.mutate(fam.id, a => { a.motion.speed = 6; });
   ok(steps.length === 2 && /KAA\.History\.Edit/.test(steps[1].label), "edits made in the animator are steps of the family's history");
   await Store.undo(fam.id);
+  ok(Store.get(fam.id).motion.speed === 5, "(the panel's Undo took back the last edit)");
   await history.undo();
-  ok(Store.get(fam.id).motion.speed === 5, "a family step never undoes an edit the panel's Undo already took back");
-  await history.undo();
-  ok(Store.get(fam.id).motion.speed === 4 && !Store.canUndo(fam.id), "the step before it still undoes its own edit (and the panel's Undo has nothing more)");
+  ok(Store.get(fam.id).motion.speed === 4 && !Store.canUndo(fam.id),
+    "Ctrl+Z then: the family step of that edit has nothing left to undo, so the edit before it is undone (as the hub does), and the panel's Undo has nothing more");
   await Store.mutate(fam.id, a => { a.motion.speed = 7; });
   let otherUndone = false;
   history.push("Paint a hint", () => { otherUndone = true; });
@@ -1904,16 +2056,14 @@ if ( process.env.KAA_PREVIEW ) {
   remembered = [];
 
   // (16) The gallery redraws once per change of selection, not once per token; players don't see "Draw a path"
-  const listeners = {};
-  gallery.element = {addEventListener: (t, fn) => { listeners[t] = fn; }, querySelectorAll: () => []};
-  await gallery._onFirstRender({}, {});
-  gallery.rendered = true;
+  await gallery.render({force: true});
   let galleryRenders = 0;
   gallery.render = () => { galleryRenders++; };
   for ( let i = 0; i < 6; i++ ) Hooks.callAll("controlToken", t1.object, true);
   await new Promise(r => setTimeout(r, 120));
   ok(galleryRenders === 1, `selecting six tokens redraws the gallery once (${galleryRenders})`);
-  gallery._onClose({});
+  delete gallery.render;
+  await gallery.close();
   let sub = null;
   Hooks.callAll("kostisFlyingPaths.register", {registerSubmodule: d => { sub = d; }, registerTool: () => {}});
   const draw = sub?.actions?.find(a => a.icon === "fa-solid fa-pen-nib");
@@ -1938,7 +2088,208 @@ if ( process.env.KAA_PREVIEW ) {
     await import(pathToFileURL(ROOT + "scripts/main.js").href + "?with-hub");
     for ( const fn of hookMap.get("setup").slice(n) ) fn();
     ok(FreshTokenLayer.prototype.storeHistory === original, "with the hub the animator relies on the hub's history guard (it guards only without it)");
+    // A hub that is active but has no guard (an old one, or its API missing): the animator guards them itself
+    const OldHubLayer = class { storeHistory(type, data, options) { this.stored = (this.stored ?? 0) + 1; } };
+    CONFIG.Canvas.layers.tokens.layerClass = OldHubLayer;
+    const keepApi = {...hubApi};
+    delete hubApi.NO_HISTORY;
+    const n2 = hookMap.get("setup").length;
+    await import(pathToFileURL(ROOT + "scripts/main.js").href + "?old-hub");
+    for ( const fn of hookMap.get("setup").slice(n2) ) fn();
+    const oldLayer = new OldHubLayer();
+    oldLayer.storeHistory("update", [], {[MOD]: {play: true}, kfpNoHistory: true});
+    oldLayer.storeHistory("update", [], {});
+    ok(OldHubLayer.prototype.storeHistory !== keepApi.storeHistory && (oldLayer.stored === 1),
+      "a hub that is active but has no history guard: the animator keeps its own token operations out of Ctrl+Z itself");
+    // With libWrapper active the guard goes through it
+    const wrapped = [];
+    globalThis.libWrapper = {register: (mod, target, fn, type) => wrapped.push({mod, target, type})};
+    const getMod2 = game.modules.get;
+    game.modules.get = id => (id === "lib-wrapper" ? {active: true} : getMod2(id));
+    const n3 = hookMap.get("setup").length;
+    await import(pathToFileURL(ROOT + "scripts/main.js").href + "?lib-wrapper");
+    for ( const fn of hookMap.get("setup").slice(n3) ) fn();
+    ok(wrapped.some(w => (w.target === "foundry.canvas.layers.TokenLayer.prototype.storeHistory") && (w.type === "MIXED") && (w.mod === MOD)),
+      "with libWrapper active, the token layer's history guard is registered through it");
+    game.modules.get = getMod2;
+    globalThis.libWrapper = undefined;
+    hubApi.NO_HISTORY = keepApi.NO_HISTORY;
     CONFIG.Canvas.layers.tokens.layerClass = saved;
+    const mf = JSON.parse(readFileSync(ROOT + "module.json", "utf8"));
+    ok(mf.relationships.recommends.some(r => r.id === "lib-wrapper"), "the manifest recommends libWrapper");
+  }
+
+  // (19) Bringing back a deleted animation, then Ctrl+Z: the edit before the delete is undone, not an older step
+  {
+    steps.length = 0;
+    let unrelated = false;
+    history.push("Paint a hint", () => { unrelated = true; });
+    const back = await Store.create({name: "Restorable", steps: [defaultStep({type: "point", x: 3, y: 3})]});
+    const speed0 = Store.get(back.id).motion.speed;
+    await Store.mutate(back.id, a => { a.motion.speed = 9; });
+    Editor.select(back.id);
+    await AnimatorPanel.DEFAULT_OPTIONS.actions.deleteAnim.call(panel, {}, {dataset: {}});
+    await history.undo();
+    ok(Store.get(back.id)?.motion.speed === 9, "(deleted, then brought back with Ctrl+Z)");
+    await history.undo();
+    ok((Store.get(back.id)?.motion.speed === speed0) && !unrelated, "the next Ctrl+Z undoes its edit before the delete (not an older, unrelated step)");
+    // Two GMs editing at once can write the same revision: the content tells their versions apart
+    steps.length = 0;
+    await Store.mutate(back.id, a => { a.motion.speed = 11; });
+    const mine = Store.get(back.id);
+    await scene.update({flags: {[MOD]: {animations: {[back.id]: globalThis._replace({...structuredClone(mine), motion: {...mine.motion, speed: 77}})}}}}, {test: true});
+    ok((Store.get(back.id).rev === mine.rev) && (Store.get(back.id).motion.speed === 77), "(another GM's edit came with the same revision)");
+    await history.undo();
+    ok(Store.get(back.id).motion.speed === 77, "an edit's step never undoes another GM's edit that has the same revision");
+    await Store.delete(back.id);
+    steps.length = 0;
+  }
+
+  // (20) KAA.draw without the panel, and knowing when the edit is over
+  {
+    const done = [];
+    const onHook = info => done.push(["hook", info]);
+    Hooks.on("kostis-actual-animator.editDone", onHook);
+    const realActivate = ui.controls.activate;
+    ui.controls.activate = o => {
+      activated = o;
+      game.activeTool = o.tool;
+      if ( o.control === "kaaPaths" ) { if ( !layer.active ) layer.activate(); else layer._onToolChanged(o.tool); }
+      else if ( layer.active ) layer.deactivate();
+    };
+    canvas.ready = true;
+    if ( AnimatorPanel.instance ) await AnimatorPanel.instance.close();
+    const reshape = await KAA.createAnimation({name: "Reshape", steps: [{shape: {type: "ellipse", cx: 500, cy: 500, rx: 100}}]});
+    const opened = AnimatorPanel.instance;
+    KAA.draw(reshape.id, "edit", {panel: false, onDone: info => done.push(["cb", info])});
+    ok(!opened && !AnimatorPanel.instance && (Editor.animId === reshape.id) && (Editor.stepId === reshape.steps[0].id) && (activated?.tool === "kaaEdit") && layer.active,
+      "KAA.draw(…, {panel: false}) edits on the map without opening the panel (its shape selected)");
+    ok(!done.length, "(the edit is going on)");
+    guide.current.done();
+    ok((done.length === 2) && done.some(d => d[0] === "cb") && done.some(d => d[0] === "hook") && done.every(([, i]) => (i.animId === reshape.id) && (i.tool === "edit")),
+      "when the edit is over (the guide's Done), its callback and the editDone hook say so, once");
+    layer.deactivate();
+    ok(done.length === 2, "(only once)");
+    // Opening the panel the usual way (default) still works
+    KAA.draw(reshape.id, "pen");
+    await new Promise(r => setTimeout(r, 10));
+    ok(AnimatorPanel.instance?.rendered && (activated?.tool === "kaaPen"), "KAA.draw opens the panel by default");
+    Hooks.callAll("canvasTearDown");
+    ok(done.length === 3, "leaving the scene ends the edit too");
+    Hooks.callAll("canvasReady");
+    await AnimatorPanel.instance.close();
+    ui.controls.activate = realActivate;
+    delete canvas.ready;
+    Hooks.off("kostis-actual-animator.editDone", onHook);
+    await KAA.deleteAnimation(reshape.id);
+  }
+
+  // (21) The family launcher: players aren't offered the panel; History and Help in the panel
+  {
+    let def = null;
+    Hooks.callAll("kostisFlyingPaths.register", {registerSubmodule: d => { def = d; }, registerTool: () => {}, relay});
+    me.isGM = false;
+    const forPlayer = {open: def.canOpen(), templates: def.actions.find(a => a.label === "Templates").visible()};
+    me.isGM = true;
+    ok((forPlayer.open === false) && (forPlayer.templates === false) && def.canOpen() && def.actions.find(a => a.label === "Templates").visible(),
+      "the launcher doesn't offer players the panel (canOpen) or the templates they can't use");
+    const app = AnimatorPanel.open();
+    await new Promise(r => setTimeout(r, 10));
+    const bar = await app._prepareContext({});
+    const top = tpls.bar(bar);
+    ok(/data-action="openHistory"/.test(top) && /data-action="toggleHelp"/.test(top) && /Undo/.test(tpls.editor({...bar, anim: bar.anim ?? {}})),
+      "with the hub the panel has History and Help at the top (Undo by the tabs), as the family's other windows");
+    AnimatorPanel.DEFAULT_OPTIONS.actions.openHistory.call(app);
+    ok(historyOpened === 1, "History opens the family's History window");
+    await AnimatorPanel.DEFAULT_OPTIONS.actions.toggleHelp.call(app);
+    const help = tpls.bar(await app._prepareContext({}));
+    ok(/class="kaa-help"/.test(help) && /Right-click the map to cancel/.test(help), "Help shows how the panel works (picking on the map included)");
+    await AnimatorPanel.DEFAULT_OPTIONS.actions.toggleHelp.call(app);
+    hubOn(false);
+    const plain = tpls.bar(await app._prepareContext({}));
+    ok(!/openHistory/.test(plain) && /toggleHelp/.test(plain), "without the hub: Help only");
+    hubOn(true);
+    await app.close();
+    ok(["kaa-panel"].every(c => AnimatorPanel.DEFAULT_OPTIONS.classes.includes(c)) && ["themed", "theme-dark"].every(c => AnimatorPanel.DEFAULT_OPTIONS.classes.includes(c)
+      && TemplateGallery.DEFAULT_OPTIONS.classes.includes(c)) && (readFileSync(ROOT + "scripts/panel.js", "utf8").match(/classes: \["kaa-dialog", "themed", "theme-dark"\]/g) ?? []).length === 3,
+      "the animator's windows and dialogs are always dark (their colours are made for it), whatever the interface theme");
+    const css = readFileSync(ROOT + "styles/kaa.css", "utf8");
+    ok(/kaa-tab:focus-visible\s*\{[^}]*outline:\s*2px/.test(css) && !/outline:\s*none/.test(css.replace(/:focus:not\(:focus-visible\)\s*\{\s*outline:\s*none;\s*\}/g, "")),
+      "tabs show a focus ring for the keyboard (no blanket outline: none)");
+  }
+
+  // (22) Templates: Edit / Customize hands over to the editor (the gallery closes); Apply keeps it open
+  {
+    const flush = () => new Promise(r => setTimeout(r, 10));
+    const g = TemplateGallery.open();
+    await flush();
+    const tplId = simple.id;
+    const before = Store.all().length;
+    await TemplateGallery.DEFAULT_OPTIONS.actions.editTemplate.call(g, {}, {closest: () => ({dataset: {templateId: tplId}})});
+    await flush();
+    ok(!g.rendered && !TemplateGallery.instance && AnimatorPanel.instance?.rendered && (Store.all().length === before + 1),
+      "Customize opens the template in the editor and closes the gallery");
+    await AnimatorPanel.instance.close();
+    await KAA.deleteAnimation(Store.all().at(-1).id);
+    remembered = [t2.object];
+    const g2 = TemplateGallery.open();
+    await flush();
+    await TemplateGallery.DEFAULT_OPTIONS.actions.applyTemplate.call(g2, {}, {closest: () => ({dataset: {templateId: tplId}})});
+    await flush();
+    ok(g2.rendered, "Apply keeps the gallery open (to apply more)");
+    await Playback.stopAll();
+    // Players: the reason Apply is greyed out
+    me.isGM = false;
+    const gctx = await g2._prepareContext({});
+    me.isGM = true;
+    const gtpl = Handlebars.compile(readFileSync(tplDir + "gallery.hbs", "utf8"));
+    ok(!gctx.canEdit && /kaa-gallery-locked/.test(gtpl(gctx)) && /Apply and Edit are for the GM/.test(gtpl(gctx)), "for someone who can't change the scene, the gallery says why Apply is greyed out");
+    await g2.close();
+    remembered = [];
+    for ( const a of Store.all().filter(x => x.name === simple.name) ) await KAA.deleteAnimation(a.id);
+  }
+
+  // (23) A trusted player's symmetry copies: made by the GM through the hub's relay (or a warning without it)
+  {
+    const flush = () => new Promise(r => setTimeout(r, 10));
+    Hooks.callAll("kostisFlyingPaths.register", {registerSubmodule: () => {}, registerTool: () => {}, relay});
+    const player = {id: "p9", name: "Pat", isGM: false, isSelf: true, active: true, can: p => p !== "TOKEN_CREATE"};
+    const kaleido = await Store.create({name: "Kaleido", tokens: ["T1"], access: {mode: "owners"},
+      steps: [defaultStep({type: "ellipse", cx: 600, cy: 600, rx: 150, ry: 150})]});
+    await Store.mutate(kaleido.id, a => { a.symmetry.count = 3; });
+    const warned = [];
+    const realWarn = ui.notifications.warn;
+    ui.notifications.warn = m => warned.push(m);
+    game.user = player;
+    await Playback.play(kaleido.id, ["T1"]);
+    game.user = me;
+    await flush();
+    const copies = scene.tokens.contents.filter(t => t.getFlag(MOD, "copy")?.source === "T1");
+    ok((copies.length === 2) && relayCalls.some(c => c.from === player) && !warned.includes("KAA.Warn.NoCopies"),
+      `a player who may not create tokens gets their symmetry copies from the GM, through the hub (${copies.length} copies)`);
+    await Playback.stop(["T1"]);
+    await flush();
+    hubOn(false);
+    game.user = player;
+    await Playback.play(kaleido.id, ["T1"]);
+    game.user = me;
+    await flush();
+    ok(warned.includes("KAA.Warn.NoCopies"), "without the hub they are told the copies need permission to create tokens");
+    hubOn(true);
+    await Playback.stop(["T1"]);
+    await flush();
+    ui.notifications.warn = realWarn;
+    // The GM only makes copies for tokens the asker may move
+    const relayed = await Playback.copiesFor({sceneId: scene.id, tokenIds: ["nope"]}, player).then(() => "made", () => "refused");
+    ok(relayed === "refused", "(and only for tokens the player may move)");
+    await KAA.deleteAnimation(kaleido.id);
+    t1._source.x = 0; t1._source.y = 0; t1._init();
+  }
+
+  // (24) Flags-only scene updates don't redraw the Scenes sidebar on every client
+  {
+    const ours = sceneUpdates.filter(u => !u.options?.test && Object.keys(u.changes).every(k => k === "flags"));
+    ok((ours.length > 20) && ours.every(u => u.options?.render === false), `every flags-only scene update passes render: false (${ours.length} updates)`);
   }
   hubOn(false);
 }

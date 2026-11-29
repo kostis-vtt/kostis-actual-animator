@@ -13,6 +13,30 @@ const DEL = () => globalThis._del ?? new foundry.data.operators.ForcedDeletion()
 const REPLACE = v => (globalThis._replace ? globalThis._replace(v) : foundry.data.operators.ForcedReplacement.create(v));
 export {DEL, REPLACE};
 
+/** JSON with sorted keys (the same data always gives the same text). */
+function stableJSON(v) {
+  if ( Array.isArray(v) ) return `[${v.map(x => stableJSON(x) ?? "null").join(",")}]`;
+  if ( v && (typeof v === "object") ) {
+    return `{${Object.keys(v).sort().map(k => [k, stableJSON(v[k])]).filter(([, x]) => x !== undefined)
+      .map(([k, x]) => `${JSON.stringify(k)}:${x}`).join(",")}}`;
+  }
+  return JSON.stringify(v);
+}
+
+/**
+ * Which version of an animation this is: its revision and a fingerprint of its content. Two GMs editing at the same
+ * moment can both write the same revision; the fingerprint tells their versions apart.
+ */
+export function versionKey(anim) {
+  const json = stableJSON({...anim, rev: undefined});
+  let h = 0x811c9dc5;
+  for ( let i = 0; i < json.length; i++ ) {
+    h ^= json.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return `${anim.rev ?? 0}:${(h >>> 0).toString(36)}`;
+}
+
 /* -------------------------------------------- */
 /*  Defaults                                    */
 /* -------------------------------------------- */
@@ -384,8 +408,8 @@ export class Store {
   static #undoTimes = new WeakMap();
 
   /**
-   * Versions brought back by an undo ("sceneId.animId" → {rev, as}): revision `rev` holds the version first saved
-   * as `as`, so the family step of the edit before it can still undo that edit.
+   * Versions brought back by an undo or a restored delete ("sceneId.animId" → {key, as}): the version `key` holds
+   * the version first saved as `as`, so the family step of the edit before it can still undo that edit.
    */
   static #restored = new Map();
 
@@ -470,8 +494,9 @@ export class Store {
 
   /** The version an animation is at (a version brought back by an undo counts as the one it brought back). */
   static #version(scene, anim) {
+    const key = versionKey(anim);
     const r = this.#restored.get(`${scene.id}.${anim.id}`);
-    return r && (r.rev === anim.rev) ? r.as : anim.rev;
+    return r && (r.key === key) ? r.as : key;
   }
 
   /**
@@ -500,7 +525,8 @@ export class Store {
     const key = `${scene.id}.${next.id}`;
     this.#pending.set(key, next);
     try {
-      await scene.update(this.#update({[next.id]: REPLACE(next)}, sceneFlags));
+      // (Flags only: nothing like the Scenes sidebar needs drawing again)
+      await scene.update(this.#update({[next.id]: REPLACE(next)}, sceneFlags), {render: false});
     } finally {
       if ( this.#pending.get(key) === next ) this.#pending.delete(key);
     }
@@ -515,13 +541,14 @@ export class Store {
     const id = next.id;
     family.push(game.i18n.format("KAA.History.Edit", {name: next.name}), async () => {
       const current = this.get(id, scene);
-      // Undone already (with the panel's Undo), deleted or edited since: nothing to put back (the next step is undone)
-      if ( !current || (this.#version(scene, current) !== next.rev) ) return false;
+      // Undone already (with the panel's Undo), deleted or edited since (by anyone): nothing to put back (the next
+      // step is undone)
+      if ( !current || (this.#version(scene, current) !== versionKey(next)) ) return false;
       const stack = this.#undo.get(id);
       const i = stack ? stack.lastIndexOf(snapshot) : -1;
       if ( i >= 0 ) stack.splice(i, 1);
       const saved = await this.save({...foundry.utils.deepClone(snapshot), rev: current.rev}, {scene, undo: false});
-      if ( saved ) this.#restored.set(`${scene.id}.${id}`, {rev: saved.rev, as: before});
+      if ( saved ) this.#restored.set(`${scene.id}.${id}`, {key: versionKey(saved), as: before});
     }, {sceneId: scene.id, module: MODULE_ID});
   }
 
@@ -584,15 +611,18 @@ export class Store {
     if ( !scene || !this.canEdit(scene) ) return;
     const prior = this.get(id, scene);
     const stack = this.#undo.get(id) ?? null;
+    // The version it was at: brought back, it is that version again (so the steps of earlier edits still undo them)
+    const as = prior ? this.#version(scene, prior) : null;
     this.#undo.delete(id);
     this.#restored.delete(`${scene.id}.${id}`);
-    await scene.update(this.#update({[id]: DEL()}, sceneFlags));
+    await scene.update(this.#update({[id]: DEL()}, sceneFlags), {render: false});
     const family = history && prior ? hubHistory() : null;
     if ( !family ) return;
     const saved = foundry.utils.deepClone(prior);
     family.push(game.i18n.format("KAA.History.Delete", {name: prior.name}), async () => {
       if ( this.get(id, scene) ) return false;
-      await this.save(saved, {scene, undo: false});
+      const back = await this.save(saved, {scene, undo: false});
+      if ( back ) this.#restored.set(`${scene.id}.${id}`, {key: versionKey(back), as});
       if ( stack?.length && !this.#undo.has(id) ) this.#undo.set(id, stack);
     }, {sceneId: scene.id, module: MODULE_ID});
   }
@@ -633,10 +663,10 @@ export class Store {
     if ( !prev ) return null;
     scene = this.scene(scene);
     const current = this.get(id, scene);
-    const before = scene ? this.#version(scene, prev) : prev.rev;
+    const before = scene ? this.#version(scene, prev) : versionKey(prev);
     const saved = await this.save({...prev, rev: current?.rev ?? prev.rev}, {scene, undo: false});
     // The family step of the edit before this one can still undo that edit
-    if ( saved && scene ) this.#restored.set(`${scene.id}.${id}`, {rev: saved.rev, as: before});
+    if ( saved && scene ) this.#restored.set(`${scene.id}.${id}`, {key: versionKey(saved), as: before});
     return saved;
   }
 

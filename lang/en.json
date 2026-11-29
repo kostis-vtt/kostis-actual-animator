@@ -22,13 +22,14 @@
       "TemplateUpdated": "Template \"{name}\" updated."
     },
     "Pick": {
-      "Tokens": "Click tokens on the map to assign or unassign them. Press Esc when done.",
-      "FacePoint": "Click the point on the map tokens should face.",
-      "FaceToken": "Click the token to face.",
-      "TargetGroup": "Click tokens to add or remove them from the target group. Press Esc when done.",
-      "SymPoint": "Click the point the symmetry copies should turn around.",
-      "AnchorToken": "Click the token this animation should follow.",
-      "HomingToken": "Click the token this homing leg should fly to."
+      "Tokens": "Click tokens on the map to assign or unassign them. Click Done picking in the panel when you're done (or right-click the map, or press Esc).",
+      "FacePoint": "Click the point on the map tokens should face. Right-click to cancel.",
+      "FaceToken": "Click the token to face. Right-click to cancel.",
+      "TargetGroup": "Click tokens to add or remove them from the target group. Click Done picking in the panel when you're done (or right-click the map, or press Esc).",
+      "SymPoint": "Click the point the symmetry copies should turn around. Right-click to cancel.",
+      "AnchorToken": "Click the token this animation should follow. Right-click to cancel.",
+      "HomingToken": "Click the token this homing leg should fly to. Right-click to cancel.",
+      "NoToken": "No token there. Click on a token, or right-click to cancel."
     },
     "Settings": {
       "InterruptOnMove": {

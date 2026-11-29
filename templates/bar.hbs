@@ -1,0 +1,22 @@
+<div class="kaa-top">
+  <header class="kaa-bar">
+    {{#if sceneName}}<span class="kaa-bar-scene kaa-muted"><i class="fa-solid fa-map" inert></i> {{sceneName}}</span>{{/if}}
+    <span class="kaa-bar-spacer"></span>
+    {{#if hasHub}}
+    <button type="button" class="kaa-btn kaa-small" data-action="openHistory" data-tooltip="Everything you can undo, newest first: click a step to undo back to it" aria-label="History"><i class="fa-solid fa-clock-rotate-left" inert></i> <span class="kaa-bar-label">History</span></button>
+    {{/if}}
+    <button type="button" class="kaa-btn kaa-small {{#if helpOpen}}active{{/if}}" data-action="toggleHelp" data-tooltip="{{#if helpOpen}}Hide the help{{else}}How this works{{/if}}" aria-label="Help"><i class="fa-solid fa-circle-question" inert></i> <span class="kaa-bar-label">Help</span></button>
+  </header>
+  {{#if helpOpen}}
+  <div class="kaa-help">
+    <ul>
+      <li><strong>Draw a path:</strong> press New animation, or pick a tool in the animator's controls on the left of the map. Each shape you draw is a step: tokens travel the steps in order.</li>
+      <li><strong>Change it:</strong> with Select &amp; edit, drag points and shapes on the map; the tabs here set speed, looping, facing and more.</li>
+      <li><strong>Pick on map:</strong> this window closes while you click on the map and comes back once you have. Right-click the map to cancel.</li>
+      <li><strong>Click tokens on map:</strong> click each token, then press Done picking.</li>
+      <li><strong>Play:</strong> assign tokens in the Tokens tab (or select some on the map), then press Play below.</li>
+      <li><strong>Undo</strong> (next to the tabs) takes back the last change to this animation.{{#if hasHub}} Ctrl+Z on the map and History take back the latest step of any Kostis's Flying Paths module.{{/if}}</li>
+    </ul>
+  </div>
+  {{/if}}
+</div>
