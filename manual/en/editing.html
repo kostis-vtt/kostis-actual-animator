@@ -1,0 +1,44 @@
+<p>Pick <i class="fa-solid fa-arrow-pointer"></i> <strong>Select &amp; edit</strong> in the animator's scene controls (or in the Path &amp; shapes tab), then click a path on the map to select that step. Its points, handles and markers appear, and the panel shows its settings.</p>
+<h3>With the mouse</h3>
+<table>
+  <tr><th>Do this</th><th>And it…</th></tr>
+  <tr><td>Click a path</td><td>selects that step</td></tr>
+  <tr><td>Click a point</td><td>selects the point (the panel shows its curvature)</td></tr>
+  <tr><td>Drag a path</td><td>moves that step</td></tr>
+  <tr><td>Drag a point or a round handle</td><td>reshapes the curve (handles stay mirrored)</td></tr>
+  <tr><td>Drag a ◆ in the middle of a segment</td><td>bends that part of the line into an arc</td></tr>
+  <tr><td>Drag the green marker</td><td>sets where on a closed loop tokens start</td></tr>
+  <tr><td>Double-click a point</td><td>turns a sharp corner into a curve, or back</td></tr>
+  <tr><td>Double-click the line</td><td>adds a point there</td></tr>
+  <tr><td>Right-click a point</td><td>deletes it</td></tr>
+  <tr><td>Right-click a handle</td><td>makes the curve automatic again</td></tr>
+  <tr><td>Right-click a ◆</td><td>straightens that part of the line</td></tr>
+  <tr><td>Drag one end of an open path onto the other end</td><td>joins them into a loop</td></tr>
+</table>
+<h3>Keys, or checkboxes</h3>
+<ul>
+  <li><kbd>Shift</kbd> while dragging keeps circles round and squares square, and turns in 15° steps. With the hub: the <em>Steady (as Shift)</em> checkbox in the tool guide.</li>
+  <li><kbd>Alt</kbd> while dragging a path moves the whole animation, not one step: <em>Move everything (as Alt)</em>. On a handle, it moves that handle on its own (breaks the mirror): <em>Handles apart (as Alt)</em>.</li>
+  <li><kbd>Ctrl</kbd> snaps to the grid the other way (the <em>Snap to the grid</em> checkbox, or <i class="fa-solid fa-border-all"></i> Grid snap).</li>
+  <li><kbd>Delete</kbd> deletes the selected point, or the selected step when no point is selected. In the tool guide: <strong>Delete point</strong> / <strong>Delete step</strong>.</li>
+  <li><kbd>Esc</kbd> lets go of the selection. In the tool guide: <strong>Deselect</strong>.</li>
+</ul>
+<h3>Curvature in the panel</h3>
+<p>With a curve or line selected, the step's settings show its points:</p>
+<ul>
+  <li><strong>All sharp</strong> / <strong>All smooth</strong> change every point at once; <strong>Previous node</strong> / <strong>Next node</strong> walk through them.</li>
+  <li>For the selected point: <strong>Sharp</strong>, <strong>Smooth</strong> or <strong>Free handles</strong>, and the <strong>Curvature</strong> slider (0% a sharp corner, 100% fully smooth). Its X and Y can be typed.</li>
+  <li>For the segment after it: the <strong>Bend</strong> slider (±100% is about a half circle), the same as dragging its ◆.</li>
+</ul>
+<h3>Shapes</h3>
+<p>Circles, rectangles, polygons, spirals, waves and figure eights keep their exact form: change them with their numbers in the step's settings (centre, radius, rotation, sides, turns…), or drag them. An ellipse's <em>Arc °</em> below 360 makes an open arc; a rectangle has a corner radius; a polygon has star depth and corner smoothing.</p>
+<p><strong>Make editable curve</strong> turns any shape into free points you can reshape one by one.</p>
+<h3>Turning and scaling</h3>
+<p>The <strong>Transform</strong> row of the Path &amp; shapes tab rotates (15° either way, or 90°) or scales (10% smaller or bigger) the selected step, or the whole animation when no step is selected.</p>
+<h3>Deleting</h3>
+<ul>
+  <li>A point: right-click it, or select it and press <strong>Delete point</strong> in the tool guide (or <kbd>Delete</kbd>).</li>
+  <li>A step: the <i class="fa-solid fa-xmark"></i> button on its row in the steps list, or select it and <strong>Delete step</strong> (or <kbd>Delete</kbd>).</li>
+  <li>The whole animation: <strong>Delete</strong> in the panel's header.</li>
+</ul>
+<p>Every change can be taken back with <strong>Undo</strong>: see <a data-manual="kostis-actual-animator#undo">Undo and History</a>.</p>

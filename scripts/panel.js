@@ -16,6 +16,7 @@ import {compileTimeline, stepEndpoints} from "./timeline.js";
 import {Playback, resolveTokens} from "./playback.js";
 import {hub, hubPermissions, mayEdit, selectedTokens} from "./family.js";
 import {animationDragData, setDragData} from "./hotbar.js";
+import {openGuide, sectionForPanel} from "./manual.js";
 
 const {ApplicationV2, HandlebarsApplicationMixin, DialogV2} = foundry.applications.api;
 const TPL = `modules/${MODULE_ID}/templates`;
@@ -137,7 +138,8 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       pauseAll: AnimatorPanel.#onPauseAll,
       color: AnimatorPanel.#onColor,
       openHistory: AnimatorPanel.#onOpenHistory,
-      toggleHelp: AnimatorPanel.#onToggleHelp
+      toggleHelp: AnimatorPanel.#onToggleHelp,
+      openGuide: AnimatorPanel.#onOpenGuide
     }
   };
 
@@ -1395,5 +1397,15 @@ export class AnimatorPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   static #onToggleHelp() {
     this.#help = !this.#help;
     this.render({parts: ["bar"]});
+  }
+
+  /** The section of the guide for what the panel shows (its tab, and the step selected there). */
+  get guideSection() {
+    return sectionForPanel({tab: this.#tab, anim: canvas.scene ? Editor.anim : null, step: Editor.step});
+  }
+
+  /** The guide, at that section (the family's guide with the hub, else the animator's own). */
+  static #onOpenGuide() {
+    return openGuide(this.guideSection);
   }
 }

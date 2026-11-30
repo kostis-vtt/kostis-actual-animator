@@ -90,3 +90,27 @@ export function mayEdit(user=game.user) {
   const h = hubPermissions();
   return !!(h && hubRelay() && h.can(user, PERM_EDIT));
 }
+
+/** The hub's guide (KFP.manual: register a chapter, open it at a section), or null (no hub, or one without it). */
+export function hubManual() {
+  const m = hub()?.manual;
+  return (typeof m?.register === "function") && (typeof m.open === "function") ? m : null;
+}
+
+/**
+ * Add the animator's chapter to the hub's guide, when the hub has one.
+ * @param {object} kfp       The hub's API
+ * @param {object} chapter   {module, title, icon, order, sections}
+ * @returns {boolean}        Whether it was added
+ */
+export function registerManual(kfp, chapter) {
+  const register = kfp?.manual?.register;
+  if ( typeof register !== "function" ) return false;
+  try {
+    register(chapter);
+    return true;
+  } catch(err) {
+    console.warn("kostis-actual-animator | The guide chapter was not added", err);
+    return false;
+  }
+}

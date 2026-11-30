@@ -1,0 +1,42 @@
+<div class="kaa-manual-root">
+  <header class="kaa-manual-search">
+    <div class="kaa-search">
+      <i class="fa-solid fa-magnifying-glass" inert></i>
+      <input type="search" name="search" value="{{query}}" placeholder="{{localize "KAA.Manual.SearchHint"}}" aria-label="{{localize "KAA.Manual.SearchHint"}}" autocomplete="off" spellcheck="false">
+    </div>
+    {{#if searching}}<span class="kaa-muted kaa-manual-count">{{position}}</span>{{/if}}
+    <button type="button" class="kaa-icon-btn" data-action="prevMatch" data-tooltip="{{localize "KAA.Manual.Prev"}}" aria-label="{{localize "KAA.Manual.Prev"}}" {{#unless count}}disabled{{/unless}}><i class="fa-solid fa-chevron-up" inert></i></button>
+    <button type="button" class="kaa-icon-btn" data-action="nextMatch" data-tooltip="{{localize "KAA.Manual.Next"}}" aria-label="{{localize "KAA.Manual.Next"}}" {{#unless count}}disabled{{/unless}}><i class="fa-solid fa-chevron-down" inert></i></button>
+    {{#if searching}}<button type="button" class="kaa-icon-btn" data-action="clearSearch" data-tooltip="{{localize "KAA.Manual.Clear"}}" aria-label="{{localize "KAA.Manual.Clear"}}"><i class="fa-solid fa-xmark" inert></i></button>{{/if}}
+  </header>
+  <div class="kaa-manual-main">
+    <nav class="kaa-manual-toc">
+      {{#if searching}}
+      <h4>{{localize "KAA.Manual.Found"}}</h4>
+      {{#each results}}
+      <button type="button" class="kaa-manual-result {{#if current}}active{{/if}}" data-action="result" data-n="{{n}}">
+        <strong>{{title}}</strong> <span class="kaa-muted">{{matches}}</span>
+        {{#if snippet}}<span class="kaa-manual-snippet">{{snippet}}</span>{{/if}}
+      </button>
+      {{else}}
+      <p class="kaa-muted">{{localize "KAA.Manual.NothingFound"}}</p>
+      {{/each}}
+      <hr>
+      {{/if}}
+      <h4><i class="fa-solid fa-route" inert></i> {{localize "KAA.Manual.Contents"}}</h4>
+      {{#each sections}}
+      <button type="button" class="kaa-manual-link {{#if current}}active{{/if}} {{#if found}}found{{/if}}" data-action="section" data-section="{{id}}">{{title}}</button>
+      {{/each}}
+    </nav>
+    <article class="kaa-manual-page">
+      <p class="kaa-muted kaa-manual-crumb">{{localize "KAA.Manual.Chapter"}}</p>
+      <h2>{{title}}</h2>
+      <div class="kaa-manual-body">{{{page}}}</div>
+      <footer class="kaa-manual-nav">
+        {{#if prev}}<button type="button" class="kaa-btn kaa-small" data-action="section" data-section="{{prev.id}}"><i class="fa-solid fa-arrow-left" inert></i> {{prev.title}}</button>{{/if}}
+        <span class="kaa-manual-spacer"></span>
+        {{#if next}}<button type="button" class="kaa-btn kaa-small" data-action="section" data-section="{{next.id}}">{{next.title}} <i class="fa-solid fa-arrow-right" inert></i></button>{{/if}}
+      </footer>
+    </article>
+  </div>
+</div>

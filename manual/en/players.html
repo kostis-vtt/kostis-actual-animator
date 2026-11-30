@@ -1,0 +1,28 @@
+<h3>Without the hub</h3>
+<p>The animator is the GM's: only the GM opens the panel and the animator's controls. The world setting <em>Players can play animations</em> lets players play, pause and stop the animations assigned to tokens they own, from the Token HUD.</p>
+<h3>With the Kostis's Flying Paths hub</h3>
+<p>The GM decides on the hub's Permissions page: <strong>Configure Settings → Kostis's Flying Paths → Who may do what</strong>, or <strong>Who may do what</strong> in the family launcher. For each permission, pick who may (players, trusted players, assistant GMs, or only the GM), and give any player their own yes or no. GMs may always do everything. See <a data-manual="kostis-flying-paths#permissions">What players may do</a> in the hub's chapter.</p>
+<table>
+  <tr><th>Permission</th><th>What it allows</th></tr>
+  <tr><td><strong>Play animations on their tokens</strong> (<code>kaa.play</code>)</td><td>Players play, pause and stop animations on tokens they own, from the Token HUD, the panel or a hotbar macro. It starts as the world setting <em>Players can play animations</em> says. Each animation's <em>Who can play it</em> (Tokens tab) still applies on top.</td></tr>
+  <tr><td><strong>Draw and change their own animations</strong> (<code>kaa.edit</code>)</td><td>Players get the animator's controls and panel, in a <em>My animations</em> view. It starts as only the GM.</td></tr>
+</table>
+<h3>What a player who may draw sees</h3>
+<ul>
+  <li>Only the animations they made: they create new ones, draw with every tool, change all their settings, apply and customize templates, save their own templates, duplicate and delete their own.</li>
+  <li>Undo, <kbd>Ctrl</kbd>+<kbd>Z</kbd> and History work for their changes.</li>
+  <li>The GM sees and changes everything. Only the GM chooses who else may play a player's animation, and changes other people's templates.</li>
+  <li>When the GM takes the permission back, the player's panel closes.</li>
+</ul>
+<h3>The GM saves for them</h3>
+<p>Players may not write a scene's data, so the GM's client saves their animations: <strong>a GM must be connected</strong> while they draw. The GM's client checks every change: the player must have the permission and own the animation, and an animation of theirs may have at most:</p>
+<table>
+  <tr><td>Steps</td><td>40</td></tr>
+  <tr><td>Points in one path</td><td>400 (2000 in all its paths)</td></tr>
+  <tr><td>Kaleidoscope copies</td><td>12, the token included (more are cut down to 12)</td></tr>
+  <tr><td>Tokens</td><td>50, and only tokens they own</td></tr>
+  <tr><td>Saved templates</td><td>50</td></tr>
+</table>
+<p>Shapes are kept within reach of the scene. A freehand line drawn slowly makes fewer points.</p>
+<h3>Copies for players</h3>
+<p>Kaleidoscope copies are new tokens, and players are usually not allowed to create tokens. With the hub the GM's client makes them; without it the player plays without copies and is told why (<a data-manual="kostis-actual-animator#symmetry">Kaleidoscope copies</a>).</p>

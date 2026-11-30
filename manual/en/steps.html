@@ -1,0 +1,29 @@
+<p>Every shape you draw is a <strong>step</strong>. Tokens run the steps from top to bottom, linked automatically: from the end of one step they travel (or teleport) to the start of the next.</p>
+<h3>The steps list (Path &amp; shapes tab)</h3>
+<p>Each row shows the step's shape and what it does differently (<em>loop ×2</em>, <em>reversed</em>, <em>waits 2s</em>, <em>teleports in</em>, its own facing). Click a row to select the step (click it again to let go). Its buttons:</p>
+<table>
+  <tr><td><i class="fa-solid fa-chevron-up"></i> <i class="fa-solid fa-chevron-down"></i></td><td>Move it up or down: earlier or later in the run.</td></tr>
+  <tr><td><i class="fa-solid fa-eye"></i></td><td>Disable or enable it. A disabled step is skipped, and kept.</td></tr>
+  <tr><td><i class="fa-solid fa-clone"></i></td><td>Duplicate it.</td></tr>
+  <tr><td><i class="fa-solid fa-xmark"></i></td><td>Delete it.</td></tr>
+</table>
+<h3>A step's settings</h3>
+<p>Select a step (in the list, or click its path on the map with Select &amp; edit) and its settings appear under the list:</p>
+<table>
+  <tr><td><strong>Label</strong></td><td>A name for the step, for you.</td></tr>
+  <tr><td><strong>Laps</strong> (closed shapes)</td><td>Times around the loop; fractions are fine (0.5 is half way round).</td></tr>
+  <tr><td><strong>Passes</strong> (open paths)</td><td>Each extra pass goes back the other way (2 is there and back).</td></tr>
+  <tr><td><strong>Speed ×</strong></td><td>Multiplies the animation's speed for this step only.</td></tr>
+  <tr><td><strong>Wait after (s)</strong></td><td>A pause at the end of the step.</td></tr>
+  <tr><td><strong>Arrive by</strong></td><td>How the token gets from the previous step to this one: <em>Travelling</em> or <em>Teleporting</em>.</td></tr>
+  <tr><td><strong>Reverse direction</strong></td><td>Runs the shape the other way.</td></tr>
+  <tr><td><strong>Start point</strong> (closed shapes)</td><td>Where on the loop tokens begin. You can also drag the green start marker on the map.</td></tr>
+  <tr><td><strong>Geometry</strong></td><td>The shape's own numbers (centre, radius, sides, turns, start and end…). See <a data-manual="kostis-actual-animator#editing">Changing a path</a>.</td></tr>
+  <tr><td><strong>Height &amp; bounce</strong></td><td>Arcs, hops, bounces, skips or hovering on this step: <a data-manual="kostis-actual-animator#height">Height and bounce</a>.</td></tr>
+  <tr><td><strong>Facing</strong></td><td><em>Give this step its own</em> facing, or use the animation's: <a data-manual="kostis-actual-animator#facing">Facing and rotation</a>.</td></tr>
+</table>
+<h3>Waypoints</h3>
+<p>A waypoint is a step with no length: the token goes there and waits for its <em>Wait after</em> time. A waypoint with a height effect plays it out during the wait, so an item can drop and bounce in place.</p>
+<h3>Timing at a glance</h3>
+<p>The animation's header shows the total path length, how long one cycle takes at the current speed, and the whole run. Speed, easing and looping for the whole animation are on the <strong>Motion</strong> tab: <a data-manual="kostis-actual-animator#motion">Speed, easing and looping</a>.</p>
+<p class="tip">Some steps have no drawing at all: a <strong>Homing leg</strong> flies to a target, and <strong>Return home</strong> flies back to where the token began. See <a data-manual="kostis-actual-animator#homing">Targets, homing and following</a>.</p>

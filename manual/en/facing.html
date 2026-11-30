@@ -1,0 +1,31 @@
+<p>The <strong>Facing</strong> tab sets which way tokens look while they move. Click one of the tiles; the settings for that choice appear below it.</p>
+<h3>The choices</h3>
+<table>
+  <tr><td><i class="fa-solid fa-lock"></i> <strong>Static</strong></td><td>Keeps the facing it started with.</td></tr>
+  <tr><td><i class="fa-solid fa-route"></i> <strong>Follow path</strong></td><td>Faces the direction of travel, turning smoothly with the curve. <em>Turn smoothing</em> is a look-ahead in pixels: 0 turns instantly at sharp corners, more rounds them off.</td></tr>
+  <tr><td><i class="fa-solid fa-rotate-right"></i> <strong>Turn with path</strong></td><td>Keeps its starting facing but turns exactly as much as the path turns: circling slowly spins the token the same way.</td></tr>
+  <tr><td><i class="fa-solid fa-rotate"></i> <strong>Spin</strong></td><td>Rotates at a fixed <em>Spin speed</em>; negative values spin counter-clockwise.</td></tr>
+  <tr><td><i class="fa-solid fa-compass"></i> <strong>Fixed angle</strong></td><td>Holds one exact <em>Angle</em> for the whole run.</td></tr>
+  <tr><td><i class="fa-solid fa-crosshairs"></i> <strong>Face centre</strong></td><td>Faces the centre of the current shape (good for orbits).</td></tr>
+  <tr><td><i class="fa-solid fa-location-crosshairs"></i> <strong>Face point</strong></td><td>Always faces a <em>Target point</em>: press <strong>Pick on map</strong> and click the spot.</td></tr>
+  <tr><td><i class="fa-solid fa-user-large"></i> <strong>Face token</strong></td><td>Tracks another token, even while it moves: choose it in the list, or <strong>Pick on map</strong> and click it.</td></tr>
+  <tr><td><i class="fa-solid fa-bullseye"></i> <strong>Smart target</strong></td><td>Always looks at the nearest, farthest, most wounded or least wounded token of a group.</td></tr>
+</table>
+<h3>Smart target</h3>
+<ul>
+  <li><strong>Look at the</strong> <em>Nearest</em>, <em>Farthest</em>, <em>Most wounded</em> or <em>Least wounded</em> <strong>among</strong> <em>Enemies</em>, <em>Allies</em>, <em>Player characters</em>, <em>Any token</em> or <em>My chosen group</em>.</li>
+  <li>For your own group: press <strong>Click tokens on map</strong>, click each token to add or remove it, then press <strong>Done picking</strong> (or right-click the map).</li>
+  <li><strong>Within</strong> limits it to tokens that many squares away (0 is any distance).</li>
+  <li>Wounds are read from each token's first resource bar (hit points in most systems). Hidden tokens and the animation's own copies are never looked at.</li>
+</ul>
+<h3>Fine-tuning</h3>
+<table>
+  <tr><td><strong>Token art faces</strong></td><td>Which way your token's picture looks when it isn't turned: <em>Down</em> (Foundry's default), <em>Up</em>, <em>Right</em> or <em>Left</em>. Set it once and following the path looks right.</td></tr>
+  <tr><td><strong>Face the opposite way</strong></td><td>Turns the result round, half a turn.</td></tr>
+  <tr><td><strong>Max turn speed</strong></td><td>0 turns instantly; lower values make heads swing smoothly towards new targets.</td></tr>
+  <tr><td><strong>Angle offset</strong></td><td>Added to the computed rotation.</td></tr>
+  <tr><td><strong>Sway</strong></td><td>A gentle side-to-side wobble: its amplitude and frequency.</td></tr>
+</table>
+<h3>A step's own facing</h3>
+<p>Select a step in the Path &amp; shapes tab, then on this tab press <strong>Give step … its own facing</strong>: for example, follow the path on the way out, then face the centre while circling. <strong>Use the animation's facing again</strong> takes it back. The steps list marks steps with their own facing.</p>
+<p class="tip">Tokens with <em>Lock Rotation</em> ticked in their token settings won't visibly turn; the panel warns you when an assigned token has it.</p>

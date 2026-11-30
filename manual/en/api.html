@@ -1,0 +1,54 @@
+<p>Macros and other modules use the animator through <code>KAA</code> (the same object as <code>game.modules.get("kostis-actual-animator").api</code>). Animations can be named by id or by name; tokens can be tokens, documents or ids.</p>
+<h3>Playing</h3>
+<pre><code class="block">// Play by name on the selected tokens at double speed
+KAA.play("Patrol", canvas.tokens.controlled, {rate: 2});
+// Pause / resume / stop ("here", "origin" or "end")
+KAA.togglePause(canvas.tokens.controlled);
+KAA.stop(canvas.tokens.controlled, {mode: "origin"});
+KAA.stopAll();
+KAA.pauseAll();
+// Change the speed live, jump to a time, ask how it goes
+KAA.setRate(token, 0.5);
+KAA.seek(token, 2000);          // ms into the run
+KAA.status(token);              // {playing, paused, progress, cycles, ...}
+KAA.isPlaying(token);
+KAA.playing(scene, animId);     // the tokens playing (on a scene, of an animation)</code></pre>
+<p><code>KAA.play(anim, tokens, {targets})</code> also takes explicit targets (a GM acting for a player, a macro). Without tokens it plays on the animation's assigned tokens.</p>
+<h3>Animations</h3>
+<pre><code class="block">KAA.animations();                       // all animations on the viewed scene
+KAA.getAnimation("Patrol");
+const lap = await KAA.createAnimation({name: "Lap",
+  steps: [{shape: {type: "ellipse", cx: 1000, cy: 800, rx: 300}}],
+  motion: {loop: "loop", speed: 2}});
+await KAA.updateAnimation(lap.id, {motion: {speed: 3}});
+await KAA.assign("Patrol", canvas.tokens.controlled);   // {replace: true} to replace
+await KAA.deleteAnimation(lap.id);      // its tokens stop where they are
+KAA.setSmooth(lap.id, 0);               // every point a sharp corner (1: all round)</code></pre>
+<p>Shapes are in scene pixels. <code>createAnimation</code>, <code>updateAnimation</code> and <code>deleteAnimation</code> take a <code>sceneFlags</code> option: your module's scene flags, written in the same scene update. Changes made through the API are not steps of the family's history (record your own), and deleting through the API keeps no undo.</p>
+<h3>Templates</h3>
+<pre><code class="block">KAA.templates();                        // built-in and saved ones
+KAA.applyTemplate("Drop &amp; bounce", canvas.tokens.controlled);
+KAA.applyTemplate("Homing hammer", [hammer]);                    // at your targets
+KAA.applyTemplate("Homing hammer", [hammer], {targets: [goblin.id]});
+KAA.editTemplate("Orbit &amp; strike", {tokens: canvas.tokens.controlled});
+KAA.openTemplates();</code></pre>
+<h3>Windows and tools</h3>
+<pre><code class="block">KAA.openPanel({animId, tab: "motion"});   // tab: path, motion, facing, symmetry, tokens
+KAA.openGuide("templates");               // this guide, at a page
+KAA.openGuide("start", {search: "homing"});
+KAA.selectedTokens();   // the selected tokens (with the hub, the ones it remembers): what hotbar macros use
+KAA.draw(lap.id, "freehand");             // pen, freehand, ellipse, rect, polygon, spiral, wave, figure8, point, edit
+KAA.draw(lap.id, "edit", {panel: false, onDone: () =&gt; myWindow.render({force: true})});</code></pre>
+<p><code>KAA.draw</code> with <code>panel: false</code> opens only the map tools, and calls <code>onDone</code> when the edit ends (the user leaves the animator's controls, presses the guide's <em>Done</em>, or changes scene).</p>
+<h3>Paths and poses for other effects</h3>
+<pre><code class="block">KAA.track("Lap");          // the drawn path as polylines in travel order: [{points, closed, length, stepId}]
+KAA.trackOffset("Lap", token);   // how far a relative animation is moved for that token
+KAA.poseAt(tokenDoc);      // where a playing token is now: {x, y, rotation} (its top-left corner)</code></pre>
+<p><code>KAA.poseAt</code> works it out from the token's playback the way every client draws it, also for a token on a scene this client isn't showing (whose stored position stays where its walk began). It gives <code>null</code> for a token that isn't playing.</p>
+<h3>Hooks</h3>
+<table>
+  <tr><td><code>kostis-actual-animator.started</code></td><td>(scene, animation, token documents) when tokens start playing.</td></tr>
+  <tr><td><code>kostis-actual-animator.stopped</code></td><td>(scene, ids of the tokens stopped or removed) when tokens stop.</td></tr>
+  <tr><td><code>kostis-actual-animator.editDone</code></td><td>({animId, tool}) when an edit started with <code>KAA.draw</code> ends.</td></tr>
+</table>
+<p class="tip">For the advanced: <code>KAA.internals</code> holds the building blocks (Store, Playback, Runner, Editor, buildShape, compileTimeline…). They are low-level and may change between versions.</p>

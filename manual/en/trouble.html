@@ -1,0 +1,30 @@
+<h3>Something doesn't work</h3>
+<table>
+  <tr><th>What you see</th><th>Why, and what to do</th></tr>
+  <tr><td>"No tokens to animate"</td><td>The animation has no assigned tokens and none are selected. Assign tokens on the Tokens tab, or select some on the map, then press Play.</td></tr>
+  <tr><td>"This animation has no enabled steps yet"</td><td>Draw a path first, or enable a step (the <i class="fa-solid fa-eye"></i> button on its row).</td></tr>
+  <tr><td>"This animation flies to targets"</td><td>Target one or more tokens (<kbd>T</kbd>) first. Select the token that moves, and target the ones it flies at.</td></tr>
+  <tr><td>"You can't move these tokens"</td><td>You don't own them. Players play only on tokens they own.</td></tr>
+  <tr><td>"You aren't allowed to play this animation"</td><td>The animation's <em>Who can play it</em> (Tokens tab) leaves you out. The GM chooses.</td></tr>
+  <tr><td>A player can't open the panel</td><td>Without the hub, the panel is the GM's. With the hub, the GM allows it on the Permissions page (<a data-manual="kostis-actual-animator#players">Players and permissions</a>).</td></tr>
+  <tr><td>A player's change wasn't saved</td><td>The GM's client saves players' animations and templates: a GM must be connected. The message says why when it was refused (too many steps or points, not theirs).</td></tr>
+  <tr><td>A token doesn't turn</td><td>Its <em>Lock Rotation</em> is ticked in its token settings (the Tokens tab marks it), or its facing is <em>Static</em>.</td></tr>
+  <tr><td>A token faces sideways or backwards</td><td>Set <em>Token art faces</em> on the Facing tab to the way its picture looks.</td></tr>
+  <tr><td>No kaleidoscope copies appear</td><td>Copies need permission to create tokens. With the hub, a GM must be connected to make them for a player.</td></tr>
+  <tr><td>Grid snap doesn't snap, or snaps when it shouldn't</td><td>Look at the <i class="fa-solid fa-border-all"></i> switch, and whether <kbd>Ctrl</kbd> is held (it does the opposite).</td></tr>
+  <tr><td>Apply is greyed out in the gallery</td><td>Select the tokens that move first; and you need permission to change the scene (or, with the hub, to draw). The gallery says which.</td></tr>
+  <tr><td>A hotbar macro can't be made</td><td>Foundry's <em>Use script macros</em> permission is missing for that player.</td></tr>
+  <tr><td>Tokens start out of step on a slow connection</td><td>Raise <em>Start sync delay</em> in the settings.</td></tr>
+  <tr><td>The panel vanished during a pick</td><td>It closes while you pick on the map, and comes back once you have picked. Right-click the map to cancel.</td></tr>
+</table>
+<h3>How the movement works</h3>
+<p>Knowing this explains a few things you may notice:</p>
+<ul>
+  <li>A playing token's stored position is not updated while it moves. Each playback is stored once on the token, as a start time and a speed, and every client works out the exact position on each frame. Movement is smooth and in sync for everyone, with no network traffic while tokens move.</li>
+  <li>Grid, snapping, walls and movement costs never change the path. Vision and lights follow the token.</li>
+  <li>When a run ends or is stopped, the final position is saved once, to within half a pixel of the exact end.</li>
+  <li>Region behaviours that trigger on movement ("on enter", say) only see the start and end positions, not the path in between.</li>
+  <li>Height is only drawn: the stored elevation and size never change.</li>
+  <li>Copies that end up without a running original are cleaned up by the GM automatically.</li>
+</ul>
+<p>The hub's chapter has more for the whole family: <a data-manual="kostis-flying-paths#trouble">When something doesn't work</a>.</p>

@@ -36,6 +36,7 @@
     <div class="kaa-gallery-files">
       <button type="button" class="kaa-btn kaa-small" data-action="exportTemplates" {{#unless saved}}disabled{{/unless}} data-tooltip="{{#if saved}}{{localize "KAA.Gallery.ExportHint"}}{{else}}{{localize "KAA.Gallery.ExportNone"}}{{/if}}"><i class="fa-solid fa-file-export" inert></i> {{#if picked}}{{localize "KAA.Gallery.ExportPicked" count=picked}}{{else}}{{localize "KAA.Gallery.ExportAll"}}{{/if}}</button>
       {{#if canAdd}}<button type="button" class="kaa-btn kaa-small" data-action="importTemplates" data-tooltip="{{localize "KAA.Gallery.ImportHint"}}"><i class="fa-solid fa-file-import" inert></i> {{localize "KAA.Gallery.Import"}}</button>{{/if}}
+      <button type="button" class="kaa-btn kaa-small" data-action="openGuide" data-tooltip="{{localize "KAA.Manual.GalleryHint"}}" aria-label="{{localize "KAA.Manual.Open"}}"><i class="fa-solid fa-book-open" inert></i> {{localize "KAA.Manual.Open"}}</button>
     </div>
   </aside>
 

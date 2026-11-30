@@ -505,7 +505,8 @@
       "HelpClickTokens": "<strong>Click tokens on map:</strong> click each token, then press Done picking.",
       "HelpPlay": "<strong>Play:</strong> assign tokens in the Tokens tab (or select some on the map), then press Play below.",
       "HelpUndo": "<strong>Undo</strong> (next to the tabs) takes back the last change to this animation.",
-      "HelpUndoHub": "Ctrl+Z on the map and History take back the latest step of any Kostis's Flying Paths module."
+      "HelpUndoHub": "Ctrl+Z on the map and History take back the latest step of any Kostis's Flying Paths module.",
+      "HelpGuide": "<strong>Guide:</strong> the button next to Help opens the guide at the page for the tab in front of you. Search it from the box at its top."
     },
     "Transport": {
       "PlayHint": "Play on the assigned tokens ({count}), or on the selected tokens if none are assigned",
@@ -1111,6 +1112,48 @@
       "Update": "Save to template",
       "Unlink": "Unlink",
       "UnlinkHint": "Stop linking this animation to the template"
+    },
+    "Manual": {
+      "Title": "Kostis's Actual Animator: guide",
+      "Chapter": "Kostis's Actual Animator",
+      "Open": "Guide",
+      "OpenHint": "The guide: how everything works, searchable. It opens at the page for this tab.",
+      "GalleryHint": "The guide: how templates work",
+      "Tool": "Guide: how the animator works (opens at the tool in use)",
+      "SearchHint": "Search the guide (Ctrl+F)",
+      "Prev": "Previous match (Shift+Enter)",
+      "Next": "Next match (Enter)",
+      "Clear": "Clear the search",
+      "Found": "Found in",
+      "NothingFound": "Nothing in the guide mentions that.",
+      "MatchOf": "{n} of {total}",
+      "Contents": "Contents",
+      "Missing": "This page isn't there.",
+      "NeedsHub": "That page is in the Kostis's Flying Paths guide, which comes with the Kostis's Flying Paths module.",
+      "Page": {
+        "start": "Getting started",
+        "panel": "The panel",
+        "drawing": "Drawing paths",
+        "editing": "Changing a path",
+        "steps": "Steps",
+        "motion": "Speed, easing and looping",
+        "facing": "Facing and rotation",
+        "height": "Height and bounce",
+        "symmetry": "Kaleidoscope copies",
+        "homing": "Targets, homing and following",
+        "tokens": "Tokens and who can play",
+        "playing": "Playing",
+        "templates": "Templates",
+        "mytemplates": "Your own templates",
+        "files": "Export and import",
+        "hotbar": "Hotbar macros",
+        "players": "Players and permissions",
+        "undo": "Undo and History",
+        "settings": "Settings and keys",
+        "family": "With the other modules",
+        "trouble": "Troubleshooting",
+        "api": "For macro writers"
+      }
     }
   }
 }

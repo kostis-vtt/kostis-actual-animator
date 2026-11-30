@@ -348,5 +348,93 @@ const dims = {size: 100, distance: 5};
     "built-in templates, categories and shape names read in English from lang/en.json (wording unchanged)");
 }
 
+// --- 1.6.1: the guide's pages (manual/en/*.html): there, titled in lang/en.json, well-formed, linked to real places
+{
+  const {existsSync, readdirSync} = await import("node:fs");
+  globalThis.foundry.applications ??= {api: {ApplicationV2: class {}, HandlebarsApplicationMixin: B => class extends B {}}};
+  const {SECTIONS, CHAPTER, plainText, findAll, highlight, snippet, sectionForTool, sectionForPanel} = await imp("manual.js");
+  const ROOT = fileURLToPath(new URL("../", import.meta.url)).replace(/\\/g, "/");
+  const MOD = "kostis-actual-animator";
+  const DIR = `${ROOT}manual/en/`;
+  const text = key => key.split(".").reduce((o, k) => o?.[k], LANG);
+  const ids = SECTIONS.map(s => s.id);
+  ok(SECTIONS.length >= 15 && SECTIONS.length <= 25 && new Set(ids).size === ids.length && CHAPTER.module === MOD
+    && CHAPTER.sections === SECTIONS && (typeof text(CHAPTER.title) === "string"), `the chapter has ${SECTIONS.length} sections, each with its own id`);
+  const noFile = SECTIONS.filter(s => !existsSync(DIR + s.file));
+  ok(!noFile.length, `every section's page is in manual/en${noFile.length ? ": missing " + noFile.map(s => s.file).join(", ") : ""}`);
+  const noTitle = SECTIONS.filter(s => !/^KAA\.Manual\./.test(s.title) || (typeof text(s.title) !== "string"));
+  ok(!noTitle.length, `every section's title is a KAA.Manual key in lang/en.json${noTitle.length ? ": " + noTitle.map(s => s.title).join(", ") : ""}`);
+  const strays = readdirSync(DIR).filter(f => f.endsWith(".html") && !SECTIONS.some(s => s.file === f));
+  ok(!strays.length, `no page in manual/en is left out of the chapter${strays.length ? ": " + strays.join(", ") : ""}`);
+
+  // Well-formed fragments: known tags, quoted attributes, every tag closed in order, no stray < or &
+  const VOID = new Set(["br", "hr"]);
+  const TAGS = new Set(["p", "h3", "h4", "ul", "ol", "li", "table", "tr", "th", "td", "strong", "em", "kbd", "code", "pre", "i", "a", "br", "hr", "span"]);
+  const formed = html => {
+    const bad = [];
+    const stack = [];
+    let last = 0;
+    for ( const m of html.matchAll(/<[^>]*>/g) ) {
+      const between = html.slice(last, m.index);
+      last = m.index + m[0].length;
+      if ( /</.test(between) ) bad.push(`stray < before ${m[0]}`);
+      for ( const e of between.matchAll(/&[^\s;]*;?/g) ) if ( !/^&(amp|lt|gt|quot|nbsp|#\d+);$/.test(e[0]) ) bad.push(`bad entity ${e[0]}`);
+      const t = m[0].match(/^<(\/?)([a-z0-9]+)((?:\s+[a-z-]+="[^"<>]*")*)\s*>$/);
+      if ( !t ) { bad.push(`odd tag ${m[0]}`); continue; }
+      const [, close, name, attrs] = t;
+      if ( !TAGS.has(name) ) bad.push(`tag <${name}> isn't used in guide pages`);
+      if ( /\s(on[a-z]+|href|style)=/.test(attrs) ) bad.push(`attribute in ${m[0]}`);
+      if ( VOID.has(name) ) continue;
+      if ( !close ) stack.push(name);
+      else if ( stack.pop() !== name ) bad.push(`</${name}> closes the wrong tag`);
+    }
+    if ( /</.test(html.slice(last)) ) bad.push("stray < at the end");
+    if ( stack.length ) bad.push(`unclosed: ${stack.join(", ")}`);
+    return bad;
+  };
+  ok(formed("<p><strong>x</p>").length && formed("<p>a & b</p>").length && formed("<p>a < b</p>").length && formed("<ul><li>x</li>").length
+    && formed('<a href="x">y</a>').length && !formed('<p>A <a data-manual="m#s">b</a> &amp; <kbd>Ctrl</kbd><br></p>').length, "(the check catches a broken page)");
+  const pages = Object.fromEntries(SECTIONS.filter(s => existsSync(DIR + s.file)).map(s => [s.id, readFileSync(DIR + s.file, "utf8")]));
+  const malformed = Object.entries(pages).flatMap(([id, html]) => formed(html).map(b => `${id}: ${b}`));
+  ok(!malformed.length, `every page is a well-formed HTML fragment${malformed.length ? ": " + malformed.slice(0, 6).join("; ") : ""}`);
+  const short = Object.entries(pages).filter(([, html]) => plainText(html).length < 600 || !/<h3>|<table>|<ul>|<ol>/.test(html)).map(([id]) => id);
+  ok(!short.length, `every page has real content (headings, lists or tables)${short.length ? ": thin " + short.join(", ") : ""}`);
+
+  // Links: this chapter's sections, the hub's (start, controls, undo, permissions, launcher, settings, trouble),
+  // and the other members' chapters (their sections aren't fixed: chapter only)
+  let hubSections = ["start", "controls", "undo", "permissions", "launcher", "settings", "trouble"];
+  const hubFile = `${ROOT}../kostis-flying-paths/scripts/hub.js`;
+  if ( existsSync(hubFile) ) {
+    const src = readFileSync(hubFile, "utf8");
+    const found = [...src.matchAll(/\{id: "([a-z0-9-]+)", title: "KFP\.Manual\.Hub\.[A-Za-z]+", file: "[a-z0-9-]+\.html"\}/g)].map(m => m[1]);
+    ok(hubSections.every(s => found.includes(s)), `the hub's chapter has the sections this guide links to (${found.join(", ")})`);
+    hubSections = found;
+  }
+  const places = new Set([...ids.map(s => `${MOD}#${s}`), ...hubSections.map(s => `kostis-flying-paths#${s}`),
+    "kostis-flying-paths", "kostis-particle-effects", "kostis-auto-patrol", MOD]);
+  const links = Object.entries(pages).flatMap(([id, html]) => [...html.matchAll(/<a\s([^>]*)>/g)].map(m => [id, m[1]]));
+  const broken = links.filter(([, attrs]) => !places.has(attrs.match(/^data-manual="([^"]+)"$/)?.[1])).map(([id, a]) => `${id}: ${a}`);
+  ok(links.length >= 30 && !broken.length, `every link (${links.length}) points at a section of this chapter, the hub's, or another member's chapter${broken.length ? ": " + broken.join("; ") : ""}`);
+  const linked = new Set(links.map(([, a]) => a.match(/#([a-z0-9-]+)"/)?.[1]));
+  const orphans = ids.filter(id => (id !== "start") && !linked.has(id));
+  ok(!orphans.length, `every section is linked from another page${orphans.length ? ": not " + orphans.join(", ") : ""}`);
+
+  // Search helpers: case and accents ignored, matches lit in the text only (never in a tag or an entity)
+  ok(findAll("Homing legs. HOMING! hóming", "homing").length === 3 && !findAll("abc", " ").length, "the guide's search ignores case and accents");
+  const sample = `<p class="tip">A <strong>homing</strong> leg &amp; homing <a data-manual="${MOD}#homing">Homing</a></p>`;
+  const lit = highlight(sample, "homing", 1);
+  ok(lit.count === 3 && lit.html.replace(/<\/?mark[^>]*>/g, "") === sample && (lit.html.match(/class="kaa-manual-hit current"/g) ?? []).length === 1
+    && /data-manual="kostis-actual-animator#homing"/.test(lit.html), "every match is lit in the text, the current one marked, tags and links untouched");
+  ok(highlight("a &amp; b", "amp").count === 0 && highlight("<p>x</p>", "p").count === 0 && highlight(sample, "").count === 0,
+    "(nothing is lit inside entities or tags, nor for an empty search)");
+  ok(plainText("<p>A&amp;B <kbd>Ctrl</kbd></p>") === "A&B Ctrl" && snippet("x".repeat(200), 100, 3).startsWith("…"), "pages read as plain text for the results list");
+  ok(sectionForTool("kaaEdit") === "editing" && sectionForTool("kaaPen") === "drawing" && sectionForTool("kaaPoint") === "drawing"
+    && sectionForPanel({tab: "motion", anim: {}}) === "motion" && sectionForPanel({tab: "path", anim: {}}) === "drawing"
+    && sectionForPanel({tab: "path", anim: {}, step: {shape: {type: "ellipse"}}}) === "steps"
+    && sectionForPanel({tab: "path", anim: {}, step: {shape: {type: "homing"}}}) === "homing"
+    && sectionForPanel({tab: "tokens", anim: {}}) === "tokens" && sectionForPanel({tab: "symmetry"}) === "start",
+    "the guide opens at the section for the tool in use, or for the panel's tab and selected step");
+}
+
 console.log(fails ? `\n${fails} FAILURE(S)` : "\nALL PASSED");
 process.exit(fails ? 1 : 0);

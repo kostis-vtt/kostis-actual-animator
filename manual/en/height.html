@@ -1,0 +1,27 @@
+<p>Any step can add up-and-down motion. Select the step (Path &amp; shapes tab) and pick a tile under <strong>Height &amp; bounce</strong>:</p>
+<table>
+  <tr><td><strong>Flat</strong></td><td>Stays on the ground.</td></tr>
+  <tr><td><strong>Arc</strong></td><td>One thrown arc over the whole step: a lob, a leap, a jump.</td></tr>
+  <tr><td><strong>Hops</strong></td><td>Equal hops all along the step.</td></tr>
+  <tr><td><strong>Drop &amp; bounce</strong></td><td>Falls from the height, hits the floor and bounces lower and lower until it settles.</td></tr>
+  <tr><td><strong>Skip</strong></td><td>Like a stone skipping on water: each hop shorter and lower than the last.</td></tr>
+  <tr><td><strong>Hover</strong></td><td>Floats gently up and down (flying creatures, wisps, magic items).</td></tr>
+</table>
+<h3>Its settings</h3>
+<ul>
+  <li><strong>Height (squares)</strong>: the peak height.</li>
+  <li><strong>Hops</strong> or <strong>Bounces</strong>: how many.</li>
+  <li><strong>Each bounce keeps</strong>: how high each bounce is compared with the one before.</li>
+  <li><strong>Bobs per second</strong>: for Hover.</li>
+</ul>
+<p>On a waypoint, the effect plays out during its wait, so give the waypoint a <em>Wait after</em> time (2 seconds, say): an item can then drop and bounce in place. The panel reminds you when the wait is missing.</p>
+<h3>How height is shown</h3>
+<p>The token grows, is lifted up the screen, and casts a shadow on the ground beneath it. Tune it for the whole animation under <strong>Height effects</strong> on the Motion tab:</p>
+<table>
+  <tr><td><strong>Grow per square</strong></td><td>How much bigger the token looks per square of height.</td></tr>
+  <tr><td><strong>Lift on screen</strong></td><td>How far up the screen it is drawn per square of height (its shadow stays on the ground).</td></tr>
+  <tr><td><strong>Shadow on the ground</strong></td><td>Draws the shadow, or not.</td></tr>
+  <tr><td><strong>Show height as elevation</strong></td><td>The token's elevation readout shows the live height.</td></tr>
+</table>
+<p class="tip">Height is only drawn: the token's stored elevation and size never change, so nothing is left in the air after a stop, and vision, light and walls stay with the token on the ground.</p>
+<p>The <em>Bounces &amp; height</em> templates (drop &amp; bounce, throw &amp; roll, stone skip, lob, bunny hops, hover, leap &amp; land) are ready to use: <a data-manual="kostis-actual-animator#templates">Templates</a>.</p>

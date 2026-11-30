@@ -14,8 +14,9 @@ import {compileTimeline} from "./timeline.js";
 import {TemplateGallery, openTemplateInEditor, placeTemplate} from "./gallery.js";
 import {BUILTIN_TEMPLATES} from "./templates.js";
 import {animationTrack, trackOffset} from "./track.js";
-import {hub, mayEdit, registerPermissions, selectedTokens} from "./family.js";
+import {hub, mayEdit, registerManual, registerPermissions, selectedTokens} from "./family.js";
 import {onHotbarDrop} from "./hotbar.js";
+import {CHAPTER, markChapterAdded, openGuide} from "./manual.js";
 
 const TPL = `modules/${MODULE_ID}/templates`;
 
@@ -144,6 +145,12 @@ const API = {
     }, {scene, history: false});
   },
   openPanel: options => AnimatorPanel.open(options),
+  /**
+   * Open the guide at a section of the animator's chapter (the family's guide with the hub, else the animator's own).
+   * @example KAA.openGuide("templates")
+   * @example KAA.openGuide("start", {search: "homing"})
+   */
+  openGuide: (section, options) => openGuide(section, options),
   /** Open the template gallery (optionally applying to specific token ids). */
   openTemplates: options => TemplateGallery.open(options),
   /** Built-in and saved templates. */
@@ -225,6 +232,8 @@ Hooks.once("kostisFlyingPaths.register", kfp => {
   });
   // What players can be allowed to do: play animations, draw their own (the GM decides on the hub's Permissions page)
   registerPermissions(kfp);
+  // The animator's chapter of the family's guide (hubs older than the guide have none: the animator's own opens then)
+  if ( registerManual(kfp, CHAPTER) ) markChapterAdded();
   // A trusted player's symmetry copies are made by the GM (players may not be allowed to create tokens)
   kfp.relay?.register?.(RELAY_COPIES, (payload, user) => Playback.copiesFor(payload, user));
   // Players may not write scene flags: the GM saves and deletes their own animations for them, after checking them
@@ -263,7 +272,7 @@ Hooks.once("init", () => {
 
   foundry.applications.handlebars.loadTemplates({"kaa-facing": `${TPL}/facing.hbs`});
   foundry.applications.handlebars.loadTemplates([`${TPL}/bar.hbs`, `${TPL}/sidebar.hbs`, `${TPL}/editor.hbs`, `${TPL}/transport.hbs`,
-    `${TPL}/gallery.hbs`]);
+    `${TPL}/gallery.hbs`, `${TPL}/manual.hbs`]);
 
   const module = game.modules.get(MODULE_ID);
   module.api = API;

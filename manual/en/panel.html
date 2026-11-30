@@ -1,0 +1,43 @@
+<p>The panel is where animations are made and tuned. Open it with the <i class="fa-solid fa-sliders"></i> button in the animator's scene controls, or from a token: click the <i class="fa-solid fa-route"></i> route button in its Token HUD and press <strong>Animator</strong>, or right-click that route button to open the panel at the token's animation. Without the hub only the GM opens it; with the hub, the GM can let players open it too (<a data-manual="kostis-actual-animator#players">Players and permissions</a>).</p>
+<h3>The list (left)</h3>
+<ul>
+  <li>The <strong>search</strong> box shows only the animations whose names match.</li>
+  <li><strong>New animation</strong> makes an empty animation, assigns the tokens you have selected and turns on the pen.</li>
+  <li><i class="fa-solid fa-shapes"></i> opens the template gallery; <i class="fa-solid fa-file-import"></i> imports an animation exported as JSON.</li>
+  <li>Click a row to select its animation. The row's <i class="fa-solid fa-play"></i> button plays it straight away; while it plays, a <i class="fa-solid fa-stop"></i> button stops it.</li>
+  <li>Drag the <i class="fa-solid fa-grip-vertical"></i> grip at the left of a row onto the macro hotbar for a macro that plays it (<a data-manual="kostis-actual-animator#hotbar">Hotbar macros</a>).</li>
+  <li>Animations with a <strong>Folder</strong> name are grouped under it; click a folder's header to fold it away.</li>
+  <li>While anything moves on the scene, the foot of the list says how many tokens are moving, with <i class="fa-solid fa-pause"></i> <strong>Pause all</strong> and <i class="fa-solid fa-stop"></i> <strong>Stop all</strong>.</li>
+</ul>
+<h3>The animation's header</h3>
+<table>
+  <tr><td>Name, Folder</td><td>Type to rename the animation or to put it in a folder.</td></tr>
+  <tr><td>Locate</td><td>Shows the path on the map.</td></tr>
+  <tr><td>Move here</td><td>Moves the whole animation to the centre of your view.</td></tr>
+  <tr><td>Duplicate</td><td>Makes a copy of it.</td></tr>
+  <tr><td><i class="fa-solid fa-book-bookmark"></i></td><td>Saves it as your own template (<a data-manual="kostis-actual-animator#mytemplates">Your own templates</a>).</td></tr>
+  <tr><td>Export</td><td>The animation as JSON, to copy or download (<a data-manual="kostis-actual-animator#files">Export and import</a>).</td></tr>
+  <tr><td>Delete</td><td>Removes it after asking; tokens playing it stop where they are.</td></tr>
+  <tr><td>Colours</td><td>The colour its path is drawn in on the map.</td></tr>
+</table>
+<p>Under it: the total path length, one cycle at the current speed, and the whole run.</p>
+<h3>The tabs</h3>
+<table>
+  <tr><td><strong>Path &amp; shapes</strong></td><td>Drawing tools and options, the steps, and the settings of the selected step: <a data-manual="kostis-actual-animator#drawing">Drawing paths</a>, <a data-manual="kostis-actual-animator#steps">Steps</a>.</td></tr>
+  <tr><td><strong>Motion</strong></td><td>Speed, easing, looping, height effects, start and finish, several tokens: <a data-manual="kostis-actual-animator#motion">Speed, easing and looping</a>.</td></tr>
+  <tr><td><strong>Facing</strong></td><td>Which way tokens look: <a data-manual="kostis-actual-animator#facing">Facing and rotation</a>.</td></tr>
+  <tr><td><strong>Symmetry</strong></td><td>Kaleidoscope copies: <a data-manual="kostis-actual-animator#symmetry">Kaleidoscope copies</a>.</td></tr>
+  <tr><td><strong>Tokens</strong></td><td>Assigned tokens, and who can play it: <a data-manual="kostis-actual-animator#tokens">Tokens and who can play</a>.</td></tr>
+  <tr><td><i class="fa-solid fa-rotate-left"></i> <strong>Undo</strong></td><td>At the end of the tabs: takes back the last change to this animation (<a data-manual="kostis-actual-animator#undo">Undo and History</a>).</td></tr>
+</table>
+<h3>The bottom bar</h3>
+<p>Play, Selected, Pause, the three Stop buttons, Restart, the Rate slider and Preview: see <a data-manual="kostis-actual-animator#playing">Playing</a>.</p>
+<h3>The top bar</h3>
+<ul>
+  <li><i class="fa-solid fa-book-open"></i> <strong>Guide</strong> opens this guide at the page for the tab in front of you (and for the selected step on the Path tab).</li>
+  <li><i class="fa-solid fa-circle-question"></i> <strong>Help</strong> shows a short reminder of how the panel works above the tabs; press it again to hide it.</li>
+  <li><i class="fa-solid fa-clock-rotate-left"></i> <strong>History</strong> (with the hub) lists every step you can undo on this scene, from every module of the family.</li>
+</ul>
+<h3>Size and place</h3>
+<p>Drag the bottom-right corner to make the panel smaller: the tabs become icons and the list narrows. It opens again where and as big as you left it.</p>
+<p>While you pick a point or a token on the map (any <strong>Pick on map</strong> button), the panel closes so the whole map is free, and comes back just as it was once you have picked. Clicking where there is no token says so; right-click the map to cancel (<kbd>Esc</kbd> does too).</p>

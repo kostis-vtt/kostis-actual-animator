@@ -822,3 +822,42 @@
   .kaa-panel .kaa-mode-grid { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
 }
 .kaa-panel .kaa-sidebar-head .kaa-sidebar-actions { flex-wrap: wrap; }
+
+/* ---------- 1.6.1: the guide (without the hub; with it, the family's guide shows the same pages) ---------- */
+.kaa-manual { min-width: 420px; min-height: 320px; }
+.kaa-manual .window-content { display: block; padding: 0; overflow: hidden; container: kaa-manual / inline-size; }
+.kaa-manual .kaa-manual-root { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.kaa-manual .kaa-manual-search { display: flex; align-items: center; gap: 6px; padding: 8px; border-bottom: 1px solid var(--kaa-line); }
+.kaa-manual .kaa-manual-search .kaa-search { flex: 1; min-width: 0; }
+.kaa-manual .kaa-manual-count { white-space: nowrap; font-size: 11px; }
+.kaa-manual .kaa-manual-main { display: grid; grid-template-columns: minmax(170px, 240px) minmax(0, 1fr); flex: 1; min-height: 0; }
+.kaa-manual .kaa-manual-toc { overflow-y: auto; padding: 8px; border-right: 1px solid var(--kaa-line); display: flex; flex-direction: column; gap: 2px; }
+.kaa-manual .kaa-manual-toc h4 { margin: 8px 0 4px; font-size: 13px; color: var(--kaa-accent); border: none; }
+.kaa-manual .kaa-manual-toc hr { width: 100%; border: none; border-top: 1px solid var(--kaa-line); }
+.kaa-manual .kaa-manual-link, .kaa-manual .kaa-manual-result { display: block; flex: none; width: 100%; height: auto; text-align: left; white-space: normal; background: none; border: 1px solid transparent; border-radius: 6px; padding: 4px 8px; color: inherit; font-size: 12px; line-height: 1.3; }
+.kaa-manual .kaa-manual-link:hover, .kaa-manual .kaa-manual-result:hover { background: var(--kaa-bg-3); }
+.kaa-manual .kaa-manual-link.active, .kaa-manual .kaa-manual-result.active { border-color: var(--kaa-accent); background: var(--kaa-bg-2); }
+.kaa-manual .kaa-manual-link.found { border-left: 3px solid var(--kaa-accent-2); }
+.kaa-manual .kaa-manual-snippet { display: block; color: var(--kaa-muted); font-size: 11px; margin-top: 2px; }
+.kaa-manual .kaa-manual-page { overflow-y: auto; padding: 12px 18px; }
+.kaa-manual .kaa-manual-page h2 { margin: 0 0 8px; border: none; }
+.kaa-manual .kaa-manual-crumb { margin: 0; font-size: 11px; }
+.kaa-manual .kaa-manual-body { font-size: 13px; line-height: 1.5; }
+.kaa-manual .kaa-manual-body h3 { margin: 14px 0 6px; font-size: 14px; color: var(--kaa-accent-2); border: none; }
+.kaa-manual .kaa-manual-body kbd { padding: 0 4px; border: 1px solid var(--kaa-line-2); border-radius: 3px; font-size: 11px; }
+.kaa-manual .kaa-manual-body table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+.kaa-manual .kaa-manual-body th, .kaa-manual .kaa-manual-body td { border-bottom: 1px solid var(--kaa-line); padding: 3px 6px; text-align: left; vertical-align: top; }
+.kaa-manual .kaa-manual-body a[data-manual] { color: var(--kaa-accent-2); cursor: pointer; text-decoration: underline; }
+.kaa-manual .kaa-manual-body a.kaa-manual-away { color: var(--kaa-muted); cursor: help; text-decoration-style: dotted; }
+.kaa-manual .kaa-manual-body .tip { border-left: 3px solid var(--kaa-go); padding: 4px 8px; background: var(--kaa-bg-2); }
+.kaa-manual .kaa-manual-body code { font-size: 12px; }
+.kaa-manual .kaa-manual-body pre { margin: 6px 0; white-space: pre-wrap; }
+.kaa-manual .kaa-manual-body pre code { display: block; }
+.kaa-manual mark.kaa-manual-hit { background: rgba(255, 226, 122, 0.35); color: inherit; border-radius: 2px; }
+.kaa-manual mark.kaa-manual-hit.current { background: rgba(255, 179, 71, 0.85); color: #111; }
+.kaa-manual .kaa-manual-nav { display: flex; gap: 6px; margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--kaa-line); }
+.kaa-manual .kaa-manual-spacer { flex: 1; }
+@container kaa-manual (max-width: 560px) {
+  .kaa-manual .kaa-manual-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .kaa-manual .kaa-manual-toc { max-height: 30vh; border-right: none; border-bottom: 1px solid var(--kaa-line); }
+}

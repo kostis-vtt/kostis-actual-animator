@@ -12,6 +12,7 @@ import {liftHeight} from "./lift.js";
 import {copyTransform, transformDirection, transformPoint} from "./symmetry.js";
 import {hubGuide, hubHistory, mayEdit, selectedTokens} from "./family.js";
 import {toolHelp, toolTitle} from "./guides.js";
+import {openGuide, sectionForTool} from "./manual.js";
 
 const newGraphics = () => new (PIXI.smooth?.SmoothGraphics ?? PIXI.Graphics)();
 const ROUND = {join: PIXI.LINE_JOIN.ROUND, cap: PIXI.LINE_CAP.ROUND};
@@ -61,6 +62,12 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
       name: "kaaPanel", order: order++, title: loc("KAA.Tools.Panel"),
       icon: "fa-solid fa-sliders", button: true,
       onChange: () => game.modules.get(MODULE_ID).api.openPanel()
+    };
+    // The guide, at the section of the tool in use (the family's guide with the hub, else the animator's own)
+    tools.kaaManual = {
+      name: "kaaManual", order: order++, title: loc("KAA.Manual.Tool"),
+      icon: "fa-solid fa-circle-question", button: true,
+      onChange: () => openGuide(sectionForTool(game.activeTool))
     };
     return {
       name: LAYER_NAME,
@@ -216,7 +223,9 @@ export class KaaLayer extends foundry.canvas.layers.InteractionLayer {
     if ( !TOOLS[name] ) return null;
     let tool = this.#guideTools.get(name);
     if ( !tool ) {
-      tool = {name, title: toolTitle(name), control: LAYER_NAME, help: () => this.#help(name), done: () => this.#done()};
+      tool = {name, title: toolTitle(name), control: LAYER_NAME, help: () => this.#help(name), done: () => this.#done(),
+        // (The guide's ? opens the tool's section of the family's guide)
+        manual: {module: MODULE_ID, section: sectionForTool(name)}};
       this.#guideTools.set(name, tool);
     }
     return tool;

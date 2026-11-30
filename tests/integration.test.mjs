@@ -2105,7 +2105,7 @@ if ( process.env.KAA_PREVIEW ) {
   const src = f => readFileSync(ROOT + "scripts/" + f, "utf8");
   ok(!/\blerp\b|wrapDeg/.test(src("geometry.js")) && !/sourceCenter/.test(src("playback.js")), "unused helpers are gone (lerp, wrapDeg, sourceCenter)");
   const manifest = JSON.parse(readFileSync(ROOT + "module.json", "utf8"));
-  ok(manifest.version === "1.6.0" && manifest.relationships.recommends.find(r => r.id === HUB)?.compatibility?.minimum === "1.4.0", "1.6.0 recommends the hub 1.4.0 (tool guides)");
+  ok(/^1\.6\./.test(manifest.version) && manifest.relationships.recommends.find(r => r.id === HUB)?.compatibility?.minimum === "1.4.0", "1.6 recommends the hub 1.4.0 (tool guides)");
 
   // (17) With the hub, its guard keeps the animator's token operations out of Ctrl+Z: no second guard is installed
   {
@@ -3039,6 +3039,197 @@ if ( process.env.KAA_PREVIEW ) {
   const still = scene.tokens.contents.find(t => !t.getFlag("kostis-actual-animator", "playback"));
   ok(typeof KAA.poseAt === "function" && (still ? KAA.poseAt(still) === null : true),
     "KAA.poseAt works out where a playing token is (nothing for one that isn't playing)");
+}
+
+/* ---------------- 1.6.1: the guide (the family's with the hub, the animator's own without) ---------------- */
+{
+  const {existsSync} = await import("node:fs");
+  const flush = (ms = 10) => new Promise(r => setTimeout(r, ms));
+  const HUB = "kostis-flying-paths";
+  const {SECTIONS, CHAPTER, GuideWindow, sectionForTool} = await imp("manual.js");
+  const {KaaLayer} = await imp("layer.js");
+  const {TemplateGallery} = await imp("gallery.js");
+  const {TOOLS} = await imp("const.js");
+  // Pages are read as Foundry serves them (modules/<id>/…), here from the module folders next to each other
+  const fetch0 = globalThis.fetch;
+  const fetched = [];
+  globalThis.fetch = async url => {
+    fetched.push(String(url));
+    const m = String(url).match(/^\/?modules\/([^/]+)\/(.+)$/);
+    const file = m ? `${ROOT}../${m[1]}/${m[2]}` : null;
+    if ( !file || !existsSync(file) ) return {ok: false, text: async () => ""};
+    return {ok: true, text: async () => readFileSync(file, "utf8")};
+  };
+  const page = id => readFileSync(`${ROOT}manual/en/${id}.html`, "utf8");
+  const gtpl = Handlebars.compile(readFileSync(tplDir + "manual.hbs", "utf8"), {strict: false});
+  const getMod0 = game.modules.get;
+  const infos = [];
+  const info0 = ui.notifications.info;
+  ui.notifications.info = m => infos.push(m);
+  const anim = Store.all().find(a => a.steps.some(s => !["homing", "point"].includes(s.shape.type)));
+  const shapeStep = anim.steps.find(s => !["homing", "point"].includes(s.shape.type));
+  const homing = await Store.create({name: "Guide homing", steps: [defaultStep({type: "homing", to: "target", index: 0})]});
+
+  // (1) Without the hub: the ? buttons open the animator's own guide window, at the section for what is in front
+  game.modules.get = id => (id === MOD ? moduleObj : null);
+  game.activeTool = "kaaPen";
+  const controls = KaaLayer.prepareSceneControls().tools;
+  ok(controls.kaaManual?.button && (controls.kaaManual.icon === "fa-solid fa-circle-question") && says(controls.kaaManual.title, "KAA.Manual.Tool"),
+    "the animator's scene controls have a ? button (the guide)");
+  await controls.kaaManual.onChange();
+  const win = GuideWindow.instance;
+  ok(win?.rendered && (win.section === "drawing"), "without the hub, the controls' ? opens the animator's own guide, at the drawing tool in use");
+  game.activeTool = "kaaEdit";
+  await KaaLayer.prepareSceneControls().tools.kaaManual.onChange();
+  ok(GuideWindow.instance === win && (win.section === "editing"), "(at Changing a path for Select & edit, in the same window)");
+  const panelGuide = () => AnimatorPanel.DEFAULT_OPTIONS.actions.openGuide.call(panel, {}, {dataset: {}});
+  const panelHas = says(tpls.bar(await panel._prepareContext({})), "KAA.Manual.Open") && /data-action="openGuide"/.test(tpls.bar(await panel._prepareContext({})));
+  Editor.select(anim.id);
+  await tabSet("motion");
+  await panelGuide();
+  ok(panelHas && (win.section === "motion"), "the panel's Guide button (top bar) opens the guide at its tab (Motion)");
+  const opensAt = async (tab, stepId) => { Editor.select(tab === "path" && stepId === homing.steps[0].id ? homing.id : anim.id, stepId ?? null); await tabSet(tab); await panelGuide(); return win.section; };
+  const atTabs = {facing: await opensAt("facing"), symmetry: await opensAt("symmetry"), tokens: await opensAt("tokens"),
+    path: await opensAt("path"), step: await opensAt("path", shapeStep.id), homing: await opensAt("path", homing.steps[0].id)};
+  ok(JSON.stringify(atTabs) === JSON.stringify({facing: "facing", symmetry: "symmetry", tokens: "tokens", path: "drawing", step: "steps", homing: "homing"}),
+    `(each tab, and the selected step, has its section: ${JSON.stringify(atTabs)})`);
+  Editor.select(null);
+  await panelGuide();
+  ok(win.section === "start", "(with nothing selected: Getting started)");
+  const gallery = new TemplateGallery();
+  gallery.render = () => {};
+  const gctx = await gallery._prepareContext({});
+  const galleryHTML = Handlebars.compile(readFileSync(tplDir + "gallery.hbs", "utf8"))(gctx);
+  await TemplateGallery.DEFAULT_OPTIONS.actions.openGuide.call(gallery, {}, {dataset: {}});
+  const atGallery = win.section;
+  TemplateGallery.DEFAULT_OPTIONS.actions.pickCategory.call(gallery, {}, {dataset: {category: "mine"}});
+  await TemplateGallery.DEFAULT_OPTIONS.actions.openGuide.call(gallery, {}, {dataset: {}});
+  ok(/data-action="openGuide"/.test(galleryHTML) && (atGallery === "templates") && (win.section === "mytemplates"),
+    "the gallery's Guide button opens the guide at Templates (Your own templates under My templates)");
+  ok(fetched.every(u => u.startsWith(`/modules/${MOD}/manual/en/`)), "(the pages are read from the module's manual/en folder)");
+
+  // The window: contents, the page, the neighbours, links between pages
+  const view = async () => gtpl(await win._prepareContext({}));
+  win.go("facing");
+  let out = await view();
+  const tocButtons = (out.match(/data-action="section" data-section="/g) ?? []).length;
+  ok(tocButtons === SECTIONS.length + 2 && out.includes(LOC("KAA.Manual.Page.facing")) && out.includes(page("facing").slice(0, 80))
+    && /data-section="motion"/.test(out) && /data-section="height"/.test(out),
+    "the guide window shows the contents, the page, and buttons to the pages before and after it");
+  await GuideWindow.DEFAULT_OPTIONS.actions.section.call(win, {}, {dataset: {section: "players"}});
+  ok(win.section === "players", "(clicking a section in the contents opens it)");
+  const link = manual => ({target: {closest: () => ({dataset: {manual}})}, preventDefault() {}});
+  win.onLink(link(`${MOD}#symmetry`));
+  ok(win.section === "symmetry", "a link between pages opens that page");
+  win.onLink(link(`${HUB}#undo`));
+  ok(win.section === "symmetry" && infos.some(m => says(m, "KAA.Manual.NeedsHub")), "a link to the hub's pages says they come with the hub (without it)");
+
+  // Search: every section that mentions it, every match lit, Previous / Next through them all (mouse, or Enter)
+  win.go("start");
+  await win.search("homing");
+  const res = win.results;
+  const countIn = (html, word) => (html.replace(/<[^>]*>/g, "\u0000").match(new RegExp(word, "gi")) ?? []).length;
+  const expected = SECTIONS.filter(s => countIn(page(s.id), "homing")).map(s => `${s.id}×${countIn(page(s.id), "homing")}`);
+  ok(res.length >= 3 && JSON.stringify(res.map(r => `${r.section}×${r.matches}`)) === JSON.stringify(expected) && res.every(r => /homing/i.test(r.snippet)),
+    `the search finds every section that mentions it, with how many times (${expected.join(", ")})`);
+  const total = res.reduce((n, r) => n + r.matches, 0);
+  out = await view();
+  ok(win.section === res[0].section && out.includes(LOC("KAA.Manual.MatchOf", {n: 1, total})) && (out.match(/class="kaa-manual-result/g) ?? []).length === res.length,
+    "it opens the first section found, says which match is lit (1 of …), and lists the sections found");
+  const seen = [];
+  const lit = [];
+  for ( let i = 0; i < total; i++ ) {
+    out = await view();
+    const marks = (out.match(/<mark class="kaa-manual-hit/g) ?? []).length;
+    const current = (out.match(/<mark class="kaa-manual-hit current"/g) ?? []).length;
+    lit.push(marks === res.find(r => r.section === win.section).matches && current === 1);
+    seen.push(`${win.section}:${win.mark}`);
+    await GuideWindow.DEFAULT_OPTIONS.actions.nextMatch.call(win, {}, {dataset: {}});
+  }
+  const all = res.flatMap(r => Array.from({length: r.matches}, (_, k) => `${r.section}:${k}`));
+  ok(JSON.stringify(seen) === JSON.stringify(all) && lit.every(Boolean), `Next steps through all ${total} matches in order, section by section, each lit on its page`);
+  ok(win.section === res[0].section && win.mark === 0, "(and goes round to the first)");
+  await GuideWindow.DEFAULT_OPTIONS.actions.prevMatch.call(win, {}, {dataset: {}});
+  ok(win.section === res.at(-1).section && win.mark === res.at(-1).matches - 1, "Previous from the first match goes to the last one");
+  let stopped = 0;
+  const key = (k, extra = {}) => win.element.fire("keydown", {key: k, preventDefault() { stopped++; }, stopPropagation() {}, ...extra});
+  await key("Enter", {target: {name: "search"}});
+  await flush();
+  ok(win.section === res[0].section && win.mark === 0 && stopped === 1, "Enter in the search box goes to the next match");
+  await key("Enter", {target: {name: "search"}, shiftKey: true});
+  await flush();
+  ok(win.section === res.at(-1).section, "(Shift+Enter to the one before)");
+  await key("f", {ctrlKey: true, target: {}});
+  ok(stopped === 3, "Ctrl+F in the window goes to the guide's search (not the browser's)");
+  await key("f", {target: {}});
+  ok(stopped === 3, "(plain keys are left alone)");
+  await GuideWindow.DEFAULT_OPTIONS.actions.result.call(win, {}, {dataset: {n: "1"}});
+  ok(win.section === res[1].section && win.mark === 0, "clicking a section in the results opens it at its first match");
+  win.go("settings");
+  await GuideWindow.DEFAULT_OPTIONS.actions.nextMatch.call(win, {}, {dataset: {}});
+  const after = res.find(r => SECTIONS.findIndex(s => s.id === r.section) > SECTIONS.findIndex(s => s.id === "settings")) ?? res[0];
+  ok(win.section === after.section, "from a page without a match, Next goes to the next section that has one");
+  await win.element.fire("input", {target: {name: "search", value: "kaleidoscope"}});
+  await flush(260);
+  ok(win.query === "kaleidoscope" && win.results.some(r => r.section === "symmetry") && win.results.every(r => r.matches >= 1), "typing in the box searches as you type");
+  await win.search("zzqxj-nothing");
+  out = await view();
+  ok(!win.results.length && says(out, "KAA.Manual.NothingFound") && /data-action="nextMatch"[^>]*disabled/.test(out), "a search with no match says so (the arrows are greyed out)");
+  await GuideWindow.DEFAULT_OPTIONS.actions.clearSearch.call(win, {}, {dataset: {}});
+  out = await view();
+  ok(!win.query && !/kaa-manual-hit/.test(out) && !/data-action="clearSearch"/.test(out), "Clear ends the search");
+  await GuideWindow.open({section: "hotbar", search: "macro"});
+  ok(GuideWindow.instance === win && win.section === "hotbar" && win.results.some(r => r.section === "hotbar"), "KAA.openGuide can open it at a section with a search");
+  await win.close();
+  ok(!GuideWindow.instance, "(closing the window forgets it)");
+
+  // (2) With the hub: the chapter is in the family's guide, and the same ? buttons open it there
+  const registered = [];
+  const opened = [];
+  const guide = {current: null, show(t) { this.current = t; }, hide(t) { if ( !t || this.current === t ) this.current = null; }, refresh() {}, toolclip: () => undefined};
+  const hubApi = {manual: {register: c => registered.push(c), open: o => { opened.push(o); }}, guide};
+  game.modules.get = id => (id === HUB ? {active: true, api: hubApi} : (id === MOD ? moduleObj : null));
+  Hooks.callAll("kostisFlyingPaths.register", {...hubApi, registerSubmodule: () => {}, registerTool: () => {}});
+  const chapter = registered.find(c => c.module === MOD);
+  ok(chapter === CHAPTER && chapter.sections.length === SECTIONS.length && says(LOC(chapter.title), "KAA.Manual.Chapter") && chapter.icon && Number.isFinite(chapter.order),
+    "with the hub, the animator's chapter is added to the family's guide (in kostisFlyingPaths.register)");
+  game.activeTool = "kaaFreehand";
+  await KaaLayer.prepareSceneControls().tools.kaaManual.onChange();
+  Editor.select(anim.id);
+  await tabSet("facing");
+  await panelGuide();
+  await TemplateGallery.DEFAULT_OPTIONS.actions.openGuide.call(gallery, {}, {dataset: {}});
+  ok(JSON.stringify(opened) === JSON.stringify([{module: MOD, section: "drawing"}, {module: MOD, section: "facing"}, {module: MOD, section: "mytemplates"}])
+    && !GuideWindow.instance, "with the hub, the controls', panel's and gallery's ? open the family's guide at the animator's section");
+  await KAA.openGuide("height", {search: "bounce"});
+  ok(JSON.stringify(opened.at(-1)) === JSON.stringify({module: MOD, section: "height", search: "bounce"}), "(KAA.openGuide too, with a search)");
+  const layer = canvas.kaaPaths;
+  game.activeTool = "kaaEdit";
+  layer.activate();
+  const tool = guide.current;
+  // As the hub's tool guide does when its ? is pressed (kostis-flying-paths/scripts/guide.js)
+  const at = tool?.manual ?? {module: tool?.submodule ?? null};
+  hubApi.manual.open(at.module ? at : {});
+  layer.deactivate();
+  ok(JSON.stringify(tool?.manual) === JSON.stringify({module: MOD, section: "editing"}) && JSON.stringify(opened.at(-1)) === JSON.stringify({module: MOD, section: "editing"}),
+    "the hub's tool guide for an animator tool has its section, so the guide's ? opens it there");
+  ok(Object.keys(TOOLS).every(n => sectionForTool(n) !== "start"), "(every animator tool has a section)");
+
+  // (3) The hub's own guide reads the chapter's pages (when the hub is next to this module)
+  const HUB_MANUAL = `${ROOT}../kostis-flying-paths/scripts/manual.js`;
+  if ( existsSync(HUB_MANUAL) ) {
+    const {Manual} = await import(pathToFileURL(HUB_MANUAL).href);
+    Manual.register(CHAPTER);
+    const pages = await Promise.all(SECTIONS.map(s => Manual.page(MOD, s)));
+    const found = (await Manual.everything()).filter(s => (s.module === MOD) && s.text.toLowerCase().includes("kaleidoscope")).map(s => s.section);
+    ok(Manual.open(MOD) && pages.every((p, i) => p === page(SECTIONS[i].id)) && found.includes("symmetry"),
+      "the hub's guide reads every page of the chapter and searches it");
+  } else console.log("  (the hub isn't next to this module: its guide wasn't tried)");
+
+  await Store.delete(homing.id);
+  game.modules.get = getMod0;
+  globalThis.fetch = fetch0;
+  ui.notifications.info = info0;
 }
 
 console.log(fails ? `\n${fails} FAILURE(S)` : "\nALL PASSED");

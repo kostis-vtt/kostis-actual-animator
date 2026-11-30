@@ -1,0 +1,19 @@
+<h3>The animation's own Undo</h3>
+<p>Each animation keeps its own edit history. The <i class="fa-solid fa-rotate-left"></i> <strong>Undo</strong> button at the end of the panel's tabs takes back the selected animation's last change: a moved point, a new step, a speed, a facing. Press it again for the change before that. Its tooltip says when there is nothing left to undo. Each animation keeps its last 60 changes, and the 50 most recently changed animations keep their histories.</p>
+<p>On the map, with the animator's tools in use, <kbd>Ctrl</kbd>+<kbd>Z</kbd> does the same. With the hub, the tool guide at the bottom of the screen has an <strong>Undo</strong> button too.</p>
+<h3>With the Kostis's Flying Paths hub</h3>
+<p>Your edits are also steps of the family's one history, with painted hints, particles, patrols and everything else the family's modules do:</p>
+<ul>
+  <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> on the animator's controls undoes whatever came last: an animator edit or another module's step.</li>
+  <li><i class="fa-solid fa-clock-rotate-left"></i> <strong>History</strong> (the panel's top bar, or the hub's controls) lists every step you can undo on this scene, newest first. Click one to undo back to it.</li>
+  <li>The panel's Undo and the family's history never undo the same edit twice.</li>
+  <li>Deleting an animation in the panel can be undone (it comes back), and the next <kbd>Ctrl</kbd>+<kbd>Z</kbd> then undoes the edit you made before deleting it.</li>
+</ul>
+<p>More in the hub's chapter: <a data-manual="kostis-flying-paths#undo">Undo and History</a>.</p>
+<h3>What isn't undone</h3>
+<ul>
+  <li>Playing, pausing and stopping, and making or removing copies, are bookkeeping, kept out of <kbd>Ctrl</kbd>+<kbd>Z</kbd>: on Foundry's token controls it only undoes your own token moves.</li>
+  <li>Animations other modules make and delete (patrol walks, casts) leave nothing in either history.</li>
+  <li>Two GMs editing the same animation at the same moment never undo each other's edit.</li>
+  <li>Without the hub, deleting an animation can't be undone.</li>
+</ul>

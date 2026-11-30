@@ -5,6 +5,7 @@
     {{#if hasHub}}
     <button type="button" class="kaa-btn kaa-small" data-action="openHistory" data-tooltip="{{localize "KAA.Bar.HistoryHint"}}" aria-label="{{localize "KAA.Bar.History"}}"><i class="fa-solid fa-clock-rotate-left" inert></i> <span class="kaa-bar-label">{{localize "KAA.Bar.History"}}</span></button>
     {{/if}}
+    <button type="button" class="kaa-btn kaa-small" data-action="openGuide" data-tooltip="{{localize "KAA.Manual.OpenHint"}}" aria-label="{{localize "KAA.Manual.Open"}}"><i class="fa-solid fa-book-open" inert></i> <span class="kaa-bar-label">{{localize "KAA.Manual.Open"}}</span></button>
     <button type="button" class="kaa-btn kaa-small {{#if helpOpen}}active{{/if}}" data-action="toggleHelp" data-tooltip="{{#if helpOpen}}{{localize "KAA.Bar.HideHelp"}}{{else}}{{localize "KAA.Bar.ShowHelp"}}{{/if}}" aria-label="{{localize "KAA.Bar.Help"}}"><i class="fa-solid fa-circle-question" inert></i> <span class="kaa-bar-label">{{localize "KAA.Bar.Help"}}</span></button>
   </header>
   {{#if helpOpen}}
@@ -18,6 +19,7 @@
       <li>{{localize "KAA.Panel.HelpHotbar"}}</li>
       {{#unless isGM}}<li>{{localize "KAA.Panel.HelpMine"}}</li>{{/unless}}
       <li>{{{localize "KAA.Bar.HelpUndo"}}}{{#if hasHub}} {{localize "KAA.Bar.HelpUndoHub"}}{{/if}}</li>
+      <li>{{{localize "KAA.Bar.HelpGuide"}}}</li>
     </ul>
   </div>
   {{/if}}

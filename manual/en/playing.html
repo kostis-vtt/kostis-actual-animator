@@ -1,0 +1,31 @@
+<h3>The bottom bar of the panel</h3>
+<table>
+  <tr><td><i class="fa-solid fa-play"></i> <strong>Play</strong></td><td>Plays on the assigned tokens, or on the selected tokens when none are assigned.</td></tr>
+  <tr><td><i class="fa-solid fa-arrow-pointer"></i> <strong>Selected (n)</strong></td><td>Plays on the selected tokens only.</td></tr>
+  <tr><td><i class="fa-solid fa-pause"></i> <strong>Pause</strong> / <strong>Resume</strong></td><td>Freezes the tokens where they are, and lets them go on.</td></tr>
+  <tr><td><i class="fa-solid fa-stop"></i> <strong>Stop</strong></td><td>Stops them where they are.</td></tr>
+  <tr><td><i class="fa-solid fa-rotate-left"></i></td><td>Stop and send them back to where they started.</td></tr>
+  <tr><td><i class="fa-solid fa-forward-step"></i></td><td>Stop and jump to the end of the run.</td></tr>
+  <tr><td><i class="fa-solid fa-backward-fast"></i></td><td>Restart from the beginning.</td></tr>
+  <tr><td><strong>Rate</strong></td><td>A live speed multiplier (0.1× to 4×): running tokens change speed at once, without jumping.</td></tr>
+  <tr><td><i class="fa-solid fa-ghost"></i> <strong>Preview</strong></td><td>The module's mascot, a small winged comet, runs the animation on the map without moving any token. It runs at the Rate, flies homing legs at your current targets, and shows one mascot per symmetry copy. Press it again to stop it.</td></tr>
+</table>
+<p>The bar says how many tokens are moving. The <i class="fa-solid fa-play"></i> button on each row of the list plays that animation in one click, and the foot of the list has <strong>Pause all</strong> and <strong>Stop all</strong> for the whole scene.</p>
+<h3>From a token (Token HUD)</h3>
+<p>Right-click a token for its HUD and click the <i class="fa-solid fa-route"></i> route button. A palette opens with the animations assigned to that token which you may play: <i class="fa-solid fa-play"></i> play, and while it moves <i class="fa-solid fa-pause"></i> pause or resume, <i class="fa-solid fa-stop"></i> stop here and <i class="fa-solid fa-rotate-left"></i> stop and return to the start. Those who may draw also get <strong>Templates</strong> and <strong>Animator</strong> there; right-clicking the route button opens the panel at the token's animation.</p>
+<p>Players see the route button on tokens they own that have something they may play (<a data-manual="kostis-actual-animator#tokens">Tokens and who can play</a>).</p>
+<h3>Other ways to play</h3>
+<ul>
+  <li>A hotbar macro: <a data-manual="kostis-actual-animator#hotbar">Hotbar macros</a>.</li>
+  <li><strong>Apply</strong> in the template gallery adds a template, assigns the selected tokens and plays it: <a data-manual="kostis-actual-animator#templates">Templates</a>.</li>
+  <li>Keys you can set in <em>Configure Controls</em>: pause or resume all, and stop all, on the scene (<a data-manual="kostis-actual-animator#settings">Settings and keys</a>).</li>
+  <li>Macros and other modules: <a data-manual="kostis-actual-animator#api">For macro writers</a>.</li>
+</ul>
+<h3>While it plays</h3>
+<ul>
+  <li>Everyone sees the same thing, smooth and in sync, and players who join or reload in the middle see it in the right place.</li>
+  <li>Dragging a playing token by hand (or moving it with the arrow keys) stops its animation, and the move goes on from where the token visibly is. This can be turned off in the settings.</li>
+  <li>The paths of playing animations can stay drawn for the GM while the animator's tools are put away (setting <em>Show running paths on the map</em>).</li>
+  <li>When a run ends or is stopped, the token's final position is saved once.</li>
+</ul>
+<p class="tip">With the hub, <em>Play on selected</em>, <em>Add selected</em> and the template gallery use the tokens you had selected before opening the animator's controls (Foundry lets go of the selection when you switch controls).</p>

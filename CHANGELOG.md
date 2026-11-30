@@ -2,6 +2,21 @@
 
 The module got its own repository at version 1.4.0; the entries before it are summaries.
 
+## 1.6.1
+
+- A guide to the animator, in the game and searchable: 22 pages from getting started to macros (the panel, every
+  drawing tool, changing paths, steps, timing, facing, height, kaleidoscope copies, targets and homing, playing,
+  templates and their files, hotbar macros, players and permissions, undo, settings, the other modules,
+  troubleshooting). With the Kostis's Flying Paths hub it is the animator's chapter of the family's guide; without the
+  hub it opens in a window of its own, with its contents, a search box (Ctrl+F in the window) that lights every match,
+  and Previous / Next (or Enter) to step through them.
+- It opens at the page for what is in front of you: the new *?* button in the animator's scene controls (at the tool
+  in use), *Guide* in the panel's top bar (at its tab, or the selected step), *Guide* in the template gallery, and
+  with the hub the *?* of each tool's guide at the bottom of the screen. `KAA.openGuide(section, {search})` opens it
+  from a macro.
+- The pages are `manual/en/*.html`: a translation adds `manual/<language>/` (English is shown where a page isn't
+  translated).
+
 ## 1.6.0
 
 - With the Kostis's Flying Paths hub (1.4.0): every tool shows a guide at the bottom of the screen while in use, and

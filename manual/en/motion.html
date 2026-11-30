@@ -1,0 +1,32 @@
+<p>The <strong>Motion</strong> tab sets how the whole animation runs. Tokens stay exactly on the line and keep an exact, constant speed along curves.</p>
+<h3>Speed</h3>
+<p>Type a speed, or click one of the quick buttons (0.5, 1, 2, 4, 6, 10, 20 squares a second). Choose the unit beside it: <em>squares / s</em>, <em>scene units / s</em> (feet, metres…) or <em>pixels / s</em>. A step can go faster or slower with its own <em>Speed ×</em> (<a data-manual="kostis-actual-animator#steps">Steps</a>), and the <strong>Rate</strong> slider in the bottom bar changes the speed of running tokens live, without a jump (<a data-manual="kostis-actual-animator#playing">Playing</a>).</p>
+<h3>Easing</h3>
+<p>Easing makes tokens speed up smoothly after every stop and slow down into every stop: at the start, at waypoint waits and teleports, and at the end. Between them the speed is exact.</p>
+<ul>
+  <li>Click a preset: <em>None</em>, <em>Gentle</em> (a quarter of a second), <em>Smooth</em> (0.6 s) or <em>Heavy</em> (1.2 s).</li>
+  <li>Or set <strong>Ease in (s)</strong> (time to reach full speed) and <strong>Ease out (s)</strong> (time to slow down) yourself.</li>
+</ul>
+<h3>Looping</h3>
+<table>
+  <tr><td><strong>Once</strong></td><td>Runs the steps once.</td></tr>
+  <tr><td><strong>Loop</strong></td><td>Starts over at the first step. If the end isn't joined to the start, <em>Return to start by</em> says whether it travels or teleports back.</td></tr>
+  <tr><td><strong>Back &amp; forth</strong></td><td>Runs to the end, then back the same way, and so on.</td></tr>
+</table>
+<p><strong>Cycles</strong> is how many times (0 is forever), and <strong>Pause between (s)</strong> waits between cycles.</p>
+<h3>Start and finish</h3>
+<table>
+  <tr><td><strong>On the drawn path</strong></td><td>Tokens run the path exactly where it is drawn. <em>Get to the start by</em>: travelling or teleporting there first.</td></tr>
+  <tr><td><strong>Relative to each token</strong></td><td>The path's shape moves with the token, so it starts wherever each token stands: formations and moves you can reuse. Faint outlines on the map show where each assigned token will run it, and <strong>Move path to …</strong> (Path tab) brings the drawn path to a token.</td></tr>
+  <tr><td><strong>Follow a token</strong></td><td>The whole drawing travels with another token: orbs orbiting a walking wizard, a bodyguard circling its ward. See <a data-manual="kostis-actual-animator#homing">Targets, homing and following</a>.</td></tr>
+</table>
+<p><strong>When finished</strong>: <em>Stay at the end</em>, <em>Travel back to the origin</em> or <em>Teleport back to the origin</em>.</p>
+<h3>Several tokens</h3>
+<ul>
+  <li><strong>Together</strong>: they all start at once.</li>
+  <li><strong>One after another</strong>: each starts <em>Delay between tokens (s)</em> after the one before.</li>
+  <li><strong>Spread evenly</strong>: tokens looping forever are placed at equal gaps around the loop (a patrol, a ring of wisps); for runs that end, their starts are spread across the run.</li>
+</ul>
+<h3>Height effects</h3>
+<p>How height looks for the steps that have it (<a data-manual="kostis-actual-animator#height">Height and bounce</a>): <strong>Grow per square</strong>, <strong>Lift on screen</strong>, <strong>Shadow on the ground</strong> and <strong>Show height as elevation</strong>. Until a step uses height, this part says so.</p>
+<p class="tip">The header's figures (length, one cycle, whole run) follow every change, so you can tune the timing to the second.</p>

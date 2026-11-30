@@ -9,6 +9,7 @@ import {animationSVG} from "./thumbs.js";
 import {rememberPosition, savePosition, savedPosition} from "./window-ui.js";
 import {hubPermissions, selectedTokens} from "./family.js";
 import {setDragData, templateDragData} from "./hotbar.js";
+import {openGuide} from "./manual.js";
 
 const {ApplicationV2, HandlebarsApplicationMixin, DialogV2} = foundry.applications.api;
 
@@ -125,7 +126,8 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
       deleteTemplate: TemplateGallery.#onDelete,
       pickTemplate: TemplateGallery.#onPick,
       exportTemplates: TemplateGallery.#onExport,
-      importTemplates: TemplateGallery.#onImport
+      importTemplates: TemplateGallery.#onImport,
+      openGuide: TemplateGallery.#onOpenGuide
     }
   };
 
@@ -137,6 +139,11 @@ export class TemplateGallery extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static get instance() {
     return this.#instance;
+  }
+
+  /** The guide, at its section on templates (the family's guide with the hub, else the animator's own). */
+  static #onOpenGuide() {
+    return openGuide(this.#category === "mine" ? "mytemplates" : "templates");
   }
 
   /**

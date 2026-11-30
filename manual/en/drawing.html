@@ -1,0 +1,40 @@
+<p>Each shape you draw becomes a <strong>step</strong> of the selected animation; tokens run the steps in order and are linked between them automatically. With no animation selected, drawing starts a new one.</p>
+<p>The drawing tools are in the animator's scene controls (the <i class="fa-solid fa-route"></i> route icon on the left) and in the tool row at the top of the panel's <strong>Path &amp; shapes</strong> tab. Click a tool, then draw on the map.</p>
+<h3>The tools</h3>
+<table>
+  <tr><th>Tool</th><th>How to draw</th></tr>
+  <tr><td><i class="fa-solid fa-arrow-pointer"></i> Select &amp; edit</td><td>Selects and reshapes what is drawn: see <a data-manual="kostis-actual-animator#editing">Changing a path</a>.</td></tr>
+  <tr><td><i class="fa-solid fa-pen-nib"></i> Curve / line pen</td><td>Click to add a point; drag as you click to pull that point's curve. Click the first point to close a loop; click the last point, or double-click, to finish. Right-click takes back the last point.</td></tr>
+  <tr><td><i class="fa-solid fa-signature"></i> Freehand</td><td>Drag to draw. The line is simplified into a smooth curve you can edit. Let go near where you began and it closes into a loop.</td></tr>
+  <tr><td><i class="fa-regular fa-circle"></i> Circle / ellipse</td><td>Drag from the centre outwards.</td></tr>
+  <tr><td><i class="fa-regular fa-square"></i> Square / rectangle</td><td>Drag from one corner to the other.</td></tr>
+  <tr><td><i class="fa-solid fa-draw-polygon"></i> Polygon / star</td><td>Drag from the centre: the distance sets the size, the direction turns it. Sides and star depth are in <em>Drawing options</em>.</td></tr>
+  <tr><td><i class="fa-solid fa-hurricane"></i> Spiral</td><td>Drag from the centre: the distance sets the size, the direction turns it. Turns and inner size are in <em>Drawing options</em>.</td></tr>
+  <tr><td><i class="fa-solid fa-wave-square"></i> Wave / zig-zag</td><td>Drag from where the wave starts to where it ends. Its form, height and length are in <em>Drawing options</em>.</td></tr>
+  <tr><td><i class="fa-solid fa-infinity"></i> Figure eight</td><td>Drag from the centre outwards.</td></tr>
+  <tr><td><i class="fa-solid fa-location-dot"></i> Waypoint</td><td>Click to place a stop where tokens wait (the wait is in <em>Drawing options</em>, and on the step afterwards).</td></tr>
+</table>
+<p>Two more buttons in the panel's tool row add legs with no drawing at all: <strong>Homing leg</strong> and <strong>Return home</strong> (<a data-manual="kostis-actual-animator#homing">Targets, homing and following</a>).</p>
+<h3>Held keys, or checkboxes</h3>
+<table>
+  <tr><th>Tool</th><th>Shift</th><th>Alt</th></tr>
+  <tr><td>Pen, polygon</td><td>Lines and turns in 15° steps</td><td></td></tr>
+  <tr><td>Circle / ellipse</td><td>A circle</td><td></td></tr>
+  <tr><td>Square / rectangle</td><td>A square</td><td>Draw it from the centre</td></tr>
+  <tr><td>Figure eight</td><td>Half as tall as it is wide</td><td></td></tr>
+</table>
+<p>With the Kostis's Flying Paths hub you don't need the keys: the tool guide at the bottom of the screen has checkboxes that stand in for them (<em>Steady (as Shift)</em>, <em>Circle (as Shift)</em>, <em>Square (as Shift)</em>, <em>Half as tall (as Shift)</em>, <em>From the centre (as Alt)</em>). They stay on until you switch tools. The pen's guide also has <strong>Finish</strong>, <strong>Close the loop</strong>, <strong>Take back</strong> and <strong>Discard</strong> buttons (the same as <kbd>Enter</kbd>, clicking the first point, right-click and <kbd>Esc</kbd>).</p>
+<h3>Snapping to the grid</h3>
+<p>Points never snap unless you ask: motion is completely free of the grid. Turn on <i class="fa-solid fa-border-all"></i> <strong>Grid snap</strong> in the scene controls (or the <em>Grid snap</em> checkbox in the Path tab, or <em>Snap to the grid</em> in the hub's tool guide) and new points land on the grid. Holding <kbd>Ctrl</kbd> while you draw does the opposite of the switch for as long as you hold it.</p>
+<h3>Seeing other paths</h3>
+<p><i class="fa-solid fa-layer-group"></i> <strong>Show all paths</strong> in the scene controls draws every animation of the scene, not only the selected one. The start of a path is drawn in green and its end in red.</p>
+<h3>Drawing options (Path &amp; shapes tab)</h3>
+<table>
+  <tr><td>Pen curvature</td><td>The curvature new pen points get. 0 draws straight lines (you can still pull curves by dragging as you click).</td></tr>
+  <tr><td>Polygon sides, Star depth %</td><td>For the polygon tool; star depth 0 is a plain polygon.</td></tr>
+  <tr><td>Spiral turns, Spiral inner %</td><td>For the spiral tool.</td></tr>
+  <tr><td>Wave form, height and length</td><td>Smooth sine or sharp zig-zag; height and length in squares.</td></tr>
+  <tr><td>Waypoint wait (s)</td><td>How long tokens wait at a new waypoint.</td></tr>
+</table>
+<p>Every number of a drawn shape (centre, radius, sides, turns…) can be changed afterwards in the step's settings: see <a data-manual="kostis-actual-animator#steps">Steps</a>.</p>
+<p class="tip">Without the hub the tools' names explain them when you hover them. With the hub, each tool has a hover card in the scene controls, and while you use it a guide at the bottom of the screen says what each click does. Its <i class="fa-solid fa-circle-question"></i> opens this page; its <strong>Done</strong> button puts the tools away.</p>

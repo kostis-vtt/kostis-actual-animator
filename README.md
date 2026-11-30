@@ -4,6 +4,10 @@
 
 Draw motion paths on the map and send tokens along them, exactly on the line, at the speed you set.
 
+The whole module is explained in the game: press **?** in the animator's scene controls, or **Guide** in its panel or
+template gallery, for a searchable guide that opens at the page for what you are doing (with the Kostis's Flying
+Paths hub, it is the animator's chapter of the family's guide).
+
 Built for Foundry VTT v14.
 
 ## Installation
@@ -214,6 +218,7 @@ const lap = await KAA.createAnimation({name: "Lap", steps: [{shape: {type: "elli
 await KAA.updateAnimation(lap.id, {motion: {speed: 3}});
 KAA.assign("Patrol", canvas.tokens.controlled);
 KAA.openPanel();
+KAA.openGuide("templates");          // the guide, at a page (and {search: "…"})
 
 // Templates
 KAA.applyTemplate("Drop & bounce", canvas.tokens.controlled);
@@ -260,6 +265,8 @@ What this means in practice:
 ## Translations
 
 Every text the animator shows is in `lang/en.json`. Translations are welcome: copy it to `lang/<language>.json`, translate the texts (keep the keys and the `{values}`), and send it as a pull request or in [Discussions](https://github.com/kostis-vtt/kostis-actual-animator/discussions).
+The guide's pages are in `manual/en/`: a translation copies them to `manual/<language>/` (keep the file names and the
+`data-manual` links; English is shown for any page left out).
 
 ## Support
 

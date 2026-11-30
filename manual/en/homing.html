@@ -1,0 +1,20 @@
+<p>Animations can aim at tokens: legs that fly at a target and follow it if it moves, drawings that travel with a token, and faces that track one.</p>
+<h3>Targeting</h3>
+<p>"Target" means Foundry's own targeting: hover a token and press <kbd>T</kbd>, or use Foundry's target button in the Token HUD. The order you target tokens in counts: it is their number (the 1st target, the 2nd…). The template gallery says how many tokens you are aimed at.</p>
+<h3>Homing legs</h3>
+<p>In the Path &amp; shapes tab, press <i class="fa-solid fa-crosshairs"></i> <strong>Homing leg</strong> (fly to a targeted token) or <i class="fa-solid fa-house-flag"></i> <strong>Return home</strong> (fly back to where the token started). A homing leg has no fixed path: it is aimed when you press Play and re-aimed on every frame, so it follows a target that dodges. Select the leg in the steps list for its settings:</p>
+<table>
+  <tr><td><strong>Flies to</strong></td><td><em>A targeted token</em>, <em>Back to its start</em>, <em>The anchor token</em> (the one the animation follows), or <em>A specific token</em> (choose it, or <strong>Pick the token on the map</strong>).</td></tr>
+  <tr><td><strong>Target number</strong></td><td>Which of your targets, in the order you targeted them. Symmetry copies take the next ones.</td></tr>
+  <tr><td><strong>Curve %</strong></td><td>How far the flight bows sideways (negative bows the other way). Copies alternate sides, so a volley doesn't overlap.</td></tr>
+  <tr><td><strong>Stop short (squares)</strong></td><td>Lands that far before the destination: 1 ends beside it, for a melee lunge.</td></tr>
+</table>
+<p>Chain several legs to ricochet from target to target, and finish with Return home. On the map, a leg is drawn to your current targets ("target a token to preview" when you have none).</p>
+<p class="tip">Playing an animation that flies at targets with nothing targeted says so: target first, then press Play (or Apply in the gallery).</p>
+<h3>Following a token (the anchor)</h3>
+<p>On the Motion tab, <strong>Start &amp; finish → Follow a token</strong> makes the whole drawing travel with a token: orbits stay centred on it when it walks. In <strong>Follow</strong> choose <em>The first token I target (T) when playing</em>, or one particular token (pick it in the list, or <strong>Pick on map</strong>).</p>
+<p>When an animation follows the first target and also has homing legs, the legs strike your <em>other</em> targets. Target the ally to circle first, then the enemies: <em>Orbit &amp; strike</em> works this way.</p>
+<h3>Looking at tokens</h3>
+<p>To only turn towards a token, use the Facing tab: <em>Face token</em> or <em>Smart target</em> (<a data-manual="kostis-actual-animator#facing">Facing and rotation</a>).</p>
+<h3>Ready-made attacks</h3>
+<p>The gallery's <strong>Attacks</strong>: orbiting orbs, blade storm, spinning shields, orbit &amp; strike, homing hammer, hammer barrage, boomerang, magic missiles, arrow volley, ricochet chain, lobbed fireball, meteor strike, dash strike, pounce and shockwave ring. Select the token that does the moving (the orb, the hammer, the creature), target what it flies at, and press <strong>Apply</strong>: <a data-manual="kostis-actual-animator#templates">Templates</a>.</p>
